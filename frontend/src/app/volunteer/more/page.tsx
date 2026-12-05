@@ -18,6 +18,7 @@ export default function VolunteerMorePage() {
     { href: "/volunteer/reports", label: "Reports", description: "Finance, events, dinner and volunteer reports" },
     { href: "/volunteer/announcements", label: "Announcements", description: "Publish updates residents see on Home" },
     { href: "/volunteer/settings", label: "Settings", description: "Festival configuration" },
+    { href: "/volunteer/system", label: "System status", description: "Website and backend versions" },
     { href: "/volunteer/audit-log", label: "Audit Log", description: "History of sensitive volunteer actions" },
     { href: "/volunteer/bugs", label: "Bug Reports", description: "Issues reported by residents and organizers" },
     ...(modules.meal

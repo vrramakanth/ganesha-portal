@@ -1,0 +1,32 @@
+name: Deploy backend
+# Updates every festival's Apps Script from main. Does nothing until
+# backend/tenants.json lists festivals and the CLASP_CREDENTIALS secret exists.
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**"]
+  workflow_dispatch:
+
+concurrency: deploy-backend
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - name: Deploy to every festival
+        env:
+          CLASP_CREDENTIALS: ${{ secrets.CLASP_CREDENTIALS }}
+        run: |
+          if [ -n "$CLASP_CREDENTIALS" ]; then
+            printf '%s' "$CLASP_CREDENTIALS" > "$RUNNER_TEMP/clasp-auth.json"
+            export CLASP_AUTH_FILE="$RUNNER_TEMP/clasp-auth.json"
+            node scripts/deploy-backend.mjs
+          else
+            node scripts/deploy-backend.mjs --dry-run
+          fi

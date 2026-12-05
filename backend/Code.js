@@ -62,6 +62,8 @@ const ROUTES = {
 
   // --- Volunteer (requires idToken; some also require a permission) ---
   "auth.check": { auth: true, handler: (p, v) => v },
+  "system.version": { auth: false, handler: () => getBackendVersion() },
+  "volunteer.system.health": { auth: true, handler: () => getBackendHealth() },
   "volunteer.dashboard": { auth: true, handler: (p, v) => getVolunteerDashboard(v) },
   "volunteer.transactions": { auth: true, module: PAYMENT_REVIEW_MODULES, handler: (p, v) => listTransactions(v) },
   "volunteer.payment.verify": { auth: true, module: PAYMENT_REVIEW_MODULES, handler: (p, v) => verifyPaymentManual(v, p.transactionId, p.notes) },

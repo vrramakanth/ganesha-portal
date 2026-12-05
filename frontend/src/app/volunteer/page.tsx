@@ -11,6 +11,7 @@ import { formatCurrency } from "@/lib/date";
 import PageHeader from "@/components/PageHeader";
 import StatTile from "@/components/StatTile";
 import LoadingIndicator from "@/components/LoadingIndicator";
+import { useBackendState } from "@/lib/useBackendState";
 
 export default function VolunteerDashboardPage() {
   const { idToken, volunteer } = useVolunteerAuth();
@@ -19,6 +20,8 @@ export default function VolunteerDashboardPage() {
     () => takePrefetchedDashboard(idToken as string) ?? api.volunteer.dashboard(idToken as string),
     [idToken]
   );
+
+  const { state: backend } = useBackendState(idToken);
 
   const quickActions = [
     ...((modules.donations || modules.sponsorships) && volunteer?.permissions.includes("Finance")
@@ -57,6 +60,12 @@ export default function VolunteerDashboardPage() {
   return (
     <div className="flex flex-col gap-6 px-5 pt-8">
       <PageHeader title="Festival Dashboard" />
+
+      {backend && backend.kind !== "ok" && (
+        <Link href="/volunteer/system" className="block rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          The backend needs updating, so some features may not work. <span className="underline">See details</span>
+        </Link>
+      )}
 
       {loading && <LoadingIndicator />}
       {error && <p className="text-sm text-red-600">{error}</p>}

@@ -315,6 +315,8 @@ export const api = {
   volunteer: {
     authCheck: (idToken: string) => apiGet<Volunteer>("auth.check", { idToken }),
     dashboard: (idToken: string) => apiGet<VolunteerDashboard>("volunteer.dashboard", { idToken }),
+    systemHealth: (idToken: string) =>
+      apiGet<{ version: string; actions: string[] }>("volunteer.system.health", { idToken }),
     // Dedupes by transaction_id defensively — a duplicate row in the
     // Transactions sheet (e.g. from a manual edit) would otherwise
     // double-count into totals and break React's list keys everywhere

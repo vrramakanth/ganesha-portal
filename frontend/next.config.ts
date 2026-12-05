@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Shown on the Admin "System status" page so organisers can tell which
+  // website version is live. Vercel provides the commit id at build time.
+  env: {
+    NEXT_PUBLIC_APP_VERSION: (process.env.VERCEL_GIT_COMMIT_SHA ?? "dev").slice(0, 7),
+  },
   // /admin is an alias for the /volunteer section (renamed on the resident
   // home page link to "Admin Login") — redirect rather than duplicate the
   // route tree, so both URLs reach the same pages.

@@ -4,3 +4,8 @@ package-lock.json
 .gitignore
 README.md
 .clasp-*.json
+
+tests/**
+scripts/**
+tenants.json
+RELEASING.md
