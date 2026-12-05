@@ -9,7 +9,7 @@ import { useVolunteerAuth } from "@/lib/VolunteerAuthContext";
 import { useFestivalConfig } from "@/lib/FestivalConfigContext";
 import { formatEventDate, formatEventTime, toDateInputValue, toTimeInputValue } from "@/lib/date";
 import { CULTURAL_SUB_CATEGORIES, parseSubCategories } from "@/lib/culturalSubCategories";
-import { DEFAULT_OPTIN_KIDS_QUESTION, DEFAULT_OPTIN_QUESTION, DEFAULT_OPTIN_TIPS } from "@/lib/flatOptInCopy";
+import { DEFAULT_OPTIN_QUESTION, DEFAULT_OPTIN_TIPS } from "@/lib/flatOptInCopy";
 import type { EventRecord } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 import StatusBadge, { type BadgeTone } from "@/components/StatusBadge";
@@ -208,7 +208,7 @@ function EventForm({
           <input
             name="optinKidsQuestion"
             defaultValue={event?.optin_kids_question}
-            placeholder={`Kids question, e.g. "Kids joining the carol singers" (blank: ${DEFAULT_OPTIN_KIDS_QUESTION})`}
+            placeholder='Kids question (optional), e.g. "Kids joining the carol singers". Blank: not asked'
             className="w-full rounded-lg border border-border px-3 py-2.5 text-sm"
           />
           <textarea
@@ -218,7 +218,10 @@ function EventForm({
             rows={4}
             className="w-full rounded-lg border border-border px-3 py-2.5 text-sm"
           />
-          <p className="text-xs text-muted">Leave any of these blank to use the general wording shown.</p>
+          <p className="text-xs text-muted">
+            Blank question or tips use the general wording shown. Leave the kids question blank to ask only whether
+            the flat is taking part.
+          </p>
         </div>
       )}
 
