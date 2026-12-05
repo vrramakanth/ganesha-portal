@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Namma Habba | Brigade Woods celebrations</title>
-<meta name="description" content="Our community celebrations, in one place. Brigade Woods festivals, events and more.">
+<meta name="description" content="Our community celebrations, in one place. Brigade Woods festivals, events and celebrations.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Namma Habba">
 <meta property="og:title" content="Namma Habba | Brigade Woods celebrations">
-<meta property="og:description" content="Our community celebrations, in one place. Brigade Woods festivals, events and more.">
+<meta property="og:description" content="Our community celebrations, in one place. Brigade Woods festivals, events and celebrations.">
 <meta property="og:url" content="https://nammahabba.in/">
 <meta property="og:image" content="https://nammahabba.in/og-image.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -48,7 +48,7 @@
 <main id="list"></main>
 <script>
 const LABELS = { live: "Live now", past: "Completed", soon: "Coming soon" };
-const SECTIONS = [["live", "Happening now"], ["soon", "Upcoming"], ["past", "Past festivals"]];
+const SECTIONS = [["live", "Happening now"], ["soon", "Upcoming"], ["past", "Past events"]];
 fetch("festivals.json").then(r => r.json()).then(data => {
   document.getElementById("community").textContent = data.community;
   document.getElementById("title").textContent = data.title;
