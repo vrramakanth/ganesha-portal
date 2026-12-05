@@ -7,7 +7,7 @@ import { api, ApiClientError } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
 import { useVolunteerAuth } from "@/lib/VolunteerAuthContext";
 import { useFestivalConfig } from "@/lib/FestivalConfigContext";
-import { eventDays, formatEventDates, formatEventTime, toDateInputValue, toTimeInputValue } from "@/lib/date";
+import { eventOccurrences, formatEventSchedule, toDateInputValue, toTimeInputValue } from "@/lib/date";
 import { CULTURAL_SUB_CATEGORIES, parseSubCategories } from "@/lib/culturalSubCategories";
 import { DEFAULT_OPTIN_QUESTION, DEFAULT_OPTIN_TIPS } from "@/lib/flatOptInCopy";
 import type { EventRecord } from "@/lib/types";
@@ -55,7 +55,7 @@ function buildWhatsAppShareUrl(event: EventRecord, festivalName: string): string
   // formal nomination form, everything else is just the one-tap RSVP.
   const cta =
     event.category === "Cultural" ? "Details & nominate your performance" : "Details & RSVP — just one tap!";
-  const text = `🎊 *${event.name}*${festivalName ? ` — ${festivalName}` : ""}\n\n${intro}\n\n🗓️ ${formatEventDates(event)} · ${formatEventTime(event.start_time)}\n📍 ${event.location}\n\n${cta}: ${link}`;
+  const text = `🎊 *${event.name}*${festivalName ? ` — ${festivalName}` : ""}\n\n${intro}\n\n🗓️ ${formatEventSchedule(event)}\n📍 ${event.location}\n\n${cta}: ${link}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
@@ -97,8 +97,13 @@ function EventForm({
   const isCultural = category === "Cultural";
   const isFlatOptIn = category === "Flat Opt-in";
   // Extra days for an event that runs on more than one date (e.g. carols over
-  // three evenings). The first date field stays the main date.
-  const [moreDates, setMoreDates] = useState<string[]>(event ? eventDays(event).slice(1) : []);
+  // three evenings), each with its own start time. The first date and time
+  // fields stay the main ones.
+  const [moreDates, setMoreDates] = useState<{ day: string; time: string }[]>(
+    event ? eventOccurrences({ date: "", start_time: event.start_time, more_dates: event.more_dates }) : []
+  );
+  const setMoreDate = (i: number, patch: Partial<{ day: string; time: string }>) =>
+    setMoreDates((prev) => prev.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   function toggleSubCategory(c: string) {
     setSubCategories((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
@@ -111,7 +116,7 @@ function EventForm({
       name: String(form.get("name")),
       description: String(form.get("description") || ""),
       date: String(form.get("date")),
-      moreDates: moreDates.filter(Boolean),
+      moreDates: moreDates.filter((d) => d.day).map((d) => (d.time ? `${d.day} ${d.time}` : d.day)),
       startTime: String(form.get("startTime")),
       location: String(form.get("location")),
       category,
@@ -160,10 +165,17 @@ function EventForm({
         <div key={i} className="flex gap-2">
           <input
             type="date"
-            value={d}
-            onChange={(e) => setMoreDates((prev) => prev.map((x, j) => (j === i ? e.target.value : x)))}
+            value={d.day}
+            onChange={(e) => setMoreDate(i, { day: e.target.value })}
             aria-label={`Extra date ${i + 1}`}
-            className="flex-1 rounded-lg border border-border px-3 py-2.5 text-sm"
+            className="min-w-0 flex-1 rounded-lg border border-border px-3 py-2.5 text-sm"
+          />
+          <input
+            type="time"
+            value={d.time}
+            onChange={(e) => setMoreDate(i, { time: e.target.value })}
+            aria-label={`Start time on extra date ${i + 1}`}
+            className="min-w-0 flex-1 rounded-lg border border-border px-3 py-2.5 text-sm"
           />
           <button
             type="button"
@@ -177,7 +189,7 @@ function EventForm({
       ))}
       <button
         type="button"
-        onClick={() => setMoreDates((prev) => [...prev, ""])}
+        onClick={() => setMoreDates((prev) => [...prev, { day: "", time: prev[prev.length - 1]?.time ?? "" }])}
         className="text-sm font-semibold text-maroon"
       >
         + Add another date
@@ -440,7 +452,7 @@ export default function VolunteerEventsPage() {
               <div>
                 <p className="font-semibold">{event.name}</p>
                 <p className="text-xs text-muted">
-                  {formatEventDates(event)} · {formatEventTime(event.start_time)} · {event.location}
+                  {formatEventSchedule(event)} · {event.location}
                 </p>
               </div>
               <StatusBadge label={event.status} tone={STATUS_TONE[event.status] ?? "neutral"} />
