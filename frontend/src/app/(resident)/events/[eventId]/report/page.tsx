@@ -5,7 +5,7 @@ import { useFestivalConfig } from "@/lib/FestivalConfigContext";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
-import { formatEventDate, formatEventTime } from "@/lib/date";
+import { formatEventDates, formatEventTime } from "@/lib/date";
 import { eventCardTheme } from "@/lib/eventTheme";
 import { flatOptInCopy } from "@/lib/flatOptInCopy";
 import LoadingIndicator from "@/components/LoadingIndicator";
@@ -44,7 +44,7 @@ export default function FlatOptInReportPage({ params }: { params: Promise<{ even
     window.addEventListener("afterprint", () => (document.title = previous), { once: true });
     window.print();
   }
-  const when = [formatEventDate(event.date), formatEventTime(event.start_time), event.location].filter(Boolean).join(" · ");
+  const when = [formatEventDates(event), formatEventTime(event.start_time), event.location].filter(Boolean).join(" · ");
   const asOf = new Date().toLocaleString("en-IN", {
     day: "numeric",
     month: "short",

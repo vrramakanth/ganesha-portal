@@ -77,6 +77,8 @@ export type EventRecord = {
   name: string;
   description: string;
   date: string;
+  /** Extra days a multi-day event also runs on, comma-separated YYYY-MM-DD (see eventDays in date.ts). */
+  more_dates?: string;
   start_time: string;
   end_time: string;
   location: string;

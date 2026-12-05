@@ -7,7 +7,7 @@ import { api, ApiClientError } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
 import { useVolunteerAuth } from "@/lib/VolunteerAuthContext";
 import { useFestivalConfig } from "@/lib/FestivalConfigContext";
-import { formatEventDate, formatEventTime, toDateInputValue, toTimeInputValue } from "@/lib/date";
+import { eventDays, formatEventDates, formatEventTime, toDateInputValue, toTimeInputValue } from "@/lib/date";
 import { CULTURAL_SUB_CATEGORIES, parseSubCategories } from "@/lib/culturalSubCategories";
 import { DEFAULT_OPTIN_QUESTION, DEFAULT_OPTIN_TIPS } from "@/lib/flatOptInCopy";
 import type { EventRecord } from "@/lib/types";
@@ -55,7 +55,7 @@ function buildWhatsAppShareUrl(event: EventRecord, festivalName: string): string
   // formal nomination form, everything else is just the one-tap RSVP.
   const cta =
     event.category === "Cultural" ? "Details & nominate your performance" : "Details & RSVP — just one tap!";
-  const text = `🎊 *${event.name}*${festivalName ? ` — ${festivalName}` : ""}\n\n${intro}\n\n🗓️ ${formatEventDate(event.date)} · ${formatEventTime(event.start_time)}\n📍 ${event.location}\n\nBring your family and friends — everyone's welcome! 🙏\n${cta}: ${link}`;
+  const text = `🎊 *${event.name}*${festivalName ? ` — ${festivalName}` : ""}\n\n${intro}\n\n🗓️ ${formatEventDates(event)} · ${formatEventTime(event.start_time)}\n📍 ${event.location}\n\n${cta}: ${link}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
@@ -63,6 +63,7 @@ type EventFormValues = {
   name: string;
   description: string;
   date: string;
+  moreDates: string[];
   startTime: string;
   location: string;
   category: string;
@@ -95,6 +96,9 @@ function EventForm({
   const [subCategories, setSubCategories] = useState<string[]>(parseSubCategories(event?.sub_categories));
   const isCultural = category === "Cultural";
   const isFlatOptIn = category === "Flat Opt-in";
+  // Extra days for an event that runs on more than one date (e.g. carols over
+  // three evenings). The first date field stays the main date.
+  const [moreDates, setMoreDates] = useState<string[]>(event ? eventDays(event).slice(1) : []);
 
   function toggleSubCategory(c: string) {
     setSubCategories((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
@@ -107,6 +111,7 @@ function EventForm({
       name: String(form.get("name")),
       description: String(form.get("description") || ""),
       date: String(form.get("date")),
+      moreDates: moreDates.filter(Boolean),
       startTime: String(form.get("startTime")),
       location: String(form.get("location")),
       category,
@@ -151,6 +156,32 @@ function EventForm({
           className="rounded-lg border border-border px-3 py-2.5 text-sm"
         />
       </div>
+      {moreDates.map((d, i) => (
+        <div key={i} className="flex gap-2">
+          <input
+            type="date"
+            value={d}
+            onChange={(e) => setMoreDates((prev) => prev.map((x, j) => (j === i ? e.target.value : x)))}
+            aria-label={`Extra date ${i + 1}`}
+            className="flex-1 rounded-lg border border-border px-3 py-2.5 text-sm"
+          />
+          <button
+            type="button"
+            onClick={() => setMoreDates((prev) => prev.filter((_, j) => j !== i))}
+            className="rounded-lg border border-border px-3 text-sm text-muted"
+            aria-label="Remove this date"
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => setMoreDates((prev) => [...prev, ""])}
+        className="text-sm font-semibold text-maroon"
+      >
+        + Add another date
+      </button>
       <input
         name="location"
         required
@@ -314,6 +345,7 @@ export default function VolunteerEventsPage() {
         name: values.name,
         description: values.description,
         date: values.date,
+        moreDates: values.moreDates,
         startTime: values.startTime,
         location: values.location,
         category: values.category,
@@ -408,7 +440,7 @@ export default function VolunteerEventsPage() {
               <div>
                 <p className="font-semibold">{event.name}</p>
                 <p className="text-xs text-muted">
-                  {formatEventDate(event.date)} · {formatEventTime(event.start_time)} · {event.location}
+                  {formatEventDates(event)} · {formatEventTime(event.start_time)} · {event.location}
                 </p>
               </div>
               <StatusBadge label={event.status} tone={STATUS_TONE[event.status] ?? "neutral"} />
