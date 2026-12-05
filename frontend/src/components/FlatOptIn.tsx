@@ -12,7 +12,7 @@ import type { EventRecord } from "@/lib/types";
 
 /** "Is your flat taking part?" for a Flat Opt-in event (e.g. Trick or Treat,
  *  door-to-door carols), in the organiser's own wording for the event (see flatOptInCopy):
- *  block, flat, whether the door is open, and how many kids will go out. The flats that said yes are listed
+ *  block, flat, whether the door is open, and (if the organiser asked) how many kids will join. The flats that said yes are listed
  *  underneath, so children know whose doors to knock on. Answering again for
  *  the same flat just changes the answer. */
 export default function FlatOptIn({ event, open }: { event: EventRecord; open: boolean }) {
@@ -58,7 +58,8 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
   // The kids question only appears once the backend reports a kids total, so
   // a backend that hasn't been updated yet shows the plain yes/no form
   // instead of a box whose answer would be thrown away.
-  const kidsSupported = data?.kidsTotal !== undefined;
+  // ...and only when the organiser asked a kids question for this event.
+  const kidsSupported = data?.kidsTotal !== undefined && copy.kidsLabel !== null;
   const byBlock = new Map<string, string[]>();
   (data?.participating ?? []).forEach((f) => byBlock.set(f.block, [...(byBlock.get(f.block) ?? []), f.flat_number]));
   const ready = /^[A-Z]$/.test(block) && /^\d{3}$/.test(flat) && welcoming !== null;

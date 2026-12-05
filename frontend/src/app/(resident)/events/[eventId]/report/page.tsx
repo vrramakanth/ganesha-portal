@@ -84,7 +84,7 @@ export default function FlatOptInReportPage({ params }: { params: Promise<{ even
             <p className="text-2xl font-extrabold leading-none">{flats.participating.length}</p>
             <p className="text-[11px] font-semibold">houses welcoming</p>
           </div>
-          {flats.kidsTotal !== undefined && (
+          {flats.kidsTotal !== undefined && copy.kidsLabel !== null && (
             <div className="rounded-xl px-4 py-2" style={{ background: accent, color: "#1b1026", ...KEEP_COLOURS }}>
               <p className="text-2xl font-extrabold leading-none">{flats.kidsTotal}</p>
               <p className="text-[11px] font-semibold">kids joining</p>
