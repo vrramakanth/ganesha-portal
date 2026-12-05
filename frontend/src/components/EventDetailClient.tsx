@@ -352,7 +352,7 @@ export default function EventDetailClient({ eventId }: { eventId: string }) {
         event.status !== "CANCELLED" &&
         event.status !== "COMPLETED" &&
         (event.category === "Flat Opt-in" ? (
-          <FlatOptIn eventId={event.event_id} open={event.status === "OPEN"} />
+          <FlatOptIn event={event} open={event.status === "OPEN"} />
         ) : event.category === "Kids Stall" ? (
           event.status === "CLOSED" || event.status === "FULL" ? (
             <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted">

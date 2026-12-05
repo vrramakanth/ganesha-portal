@@ -9,6 +9,7 @@ import { useVolunteerAuth } from "@/lib/VolunteerAuthContext";
 import { useFestivalConfig } from "@/lib/FestivalConfigContext";
 import { formatEventDate, formatEventTime, toDateInputValue, toTimeInputValue } from "@/lib/date";
 import { CULTURAL_SUB_CATEGORIES, parseSubCategories } from "@/lib/culturalSubCategories";
+import { DEFAULT_OPTIN_KIDS_QUESTION, DEFAULT_OPTIN_QUESTION, DEFAULT_OPTIN_TIPS } from "@/lib/flatOptInCopy";
 import type { EventRecord } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 import StatusBadge, { type BadgeTone } from "@/components/StatusBadge";
@@ -35,7 +36,7 @@ const CATEGORY_INTRO: Record<string, string> = {
   Cultural: "An evening of music, dance, and community spirit! 🎶",
   Sports: "Game on! Come cheer, compete, and have a blast. 🏆",
   "Kids Stall": "Calling all young entrepreneurs — set up your very own stall! 🎈",
-  "Flat Opt-in": "Is your flat joining in? Tell us — it only takes a tap! 🎃",
+  "Flat Opt-in": "Is your flat joining in? Tell us — it only takes a tap!",
   General: "Let's celebrate together as one community family! 🎉",
 };
 
@@ -68,6 +69,9 @@ type EventFormValues = {
   capacity: string;
   subCategories: string[];
   whatsappIntro: string;
+  optinQuestion: string;
+  optinKidsQuestion: string;
+  optinTips: string;
   unlisted: boolean;
 };
 
@@ -90,6 +94,7 @@ function EventForm({
   const [category, setCategory] = useState(event?.category ?? "General");
   const [subCategories, setSubCategories] = useState<string[]>(parseSubCategories(event?.sub_categories));
   const isCultural = category === "Cultural";
+  const isFlatOptIn = category === "Flat Opt-in";
 
   function toggleSubCategory(c: string) {
     setSubCategories((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
@@ -108,6 +113,9 @@ function EventForm({
       capacity: String(form.get("capacity") || ""),
       subCategories,
       whatsappIntro: String(form.get("whatsappIntro") || ""),
+      optinQuestion: String(form.get("optinQuestion") || ""),
+      optinKidsQuestion: String(form.get("optinKidsQuestion") || ""),
+      optinTips: String(form.get("optinTips") || ""),
       unlisted: form.get("unlisted") === "on",
     });
   }
@@ -185,6 +193,32 @@ function EventForm({
               </label>
             ))}
           </div>
+        </div>
+      )}
+
+      {isFlatOptIn && (
+        <div className="space-y-2 rounded-lg border border-border p-3">
+          <p className="text-xs font-semibold text-muted uppercase tracking-wide">What residents are asked</p>
+          <input
+            name="optinQuestion"
+            defaultValue={event?.optin_question}
+            placeholder={`Question, e.g. "Would you like the carol singers to visit?" (blank: ${DEFAULT_OPTIN_QUESTION})`}
+            className="w-full rounded-lg border border-border px-3 py-2.5 text-sm"
+          />
+          <input
+            name="optinKidsQuestion"
+            defaultValue={event?.optin_kids_question}
+            placeholder={`Kids question, e.g. "Kids joining the carol singers" (blank: ${DEFAULT_OPTIN_KIDS_QUESTION})`}
+            className="w-full rounded-lg border border-border px-3 py-2.5 text-sm"
+          />
+          <textarea
+            name="optinTips"
+            defaultValue={event?.optin_tips}
+            placeholder={`Tips for the printed route, one per line. Blank uses:\n${DEFAULT_OPTIN_TIPS.join("\n")}`}
+            rows={4}
+            className="w-full rounded-lg border border-border px-3 py-2.5 text-sm"
+          />
+          <p className="text-xs text-muted">Leave any of these blank to use the general wording shown.</p>
         </div>
       )}
 
@@ -283,6 +317,9 @@ export default function VolunteerEventsPage() {
         capacity: values.capacity ? Number(values.capacity) : undefined,
         subCategories: values.subCategories,
         whatsappIntro: values.whatsappIntro,
+        optinQuestion: values.optinQuestion,
+        optinKidsQuestion: values.optinKidsQuestion,
+        optinTips: values.optinTips,
         unlisted: values.unlisted,
       };
       if (editingEvent) {

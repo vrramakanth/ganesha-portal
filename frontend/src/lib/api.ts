@@ -380,6 +380,9 @@ export const api = {
         tokenCode?: string;
         subCategories?: string[];
         whatsappIntro?: string;
+        optinQuestion?: string;
+        optinKidsQuestion?: string;
+        optinTips?: string;
         unlisted?: boolean;
       }
     ) => apiPost<EventRecord>("volunteer.events.create", { idToken, ...payload }),
@@ -399,6 +402,9 @@ export const api = {
         fee?: number;
         subCategories?: string[];
         whatsappIntro?: string;
+        optinQuestion?: string;
+        optinKidsQuestion?: string;
+        optinTips?: string;
         unlisted?: boolean;
       }
     ) => apiPost<EventRecord>("volunteer.events.update", { idToken, eventId, ...payload }),
