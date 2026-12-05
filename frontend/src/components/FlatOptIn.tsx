@@ -7,12 +7,17 @@ import { useAsync } from "@/lib/useAsync";
 import { useResidentProfile } from "@/lib/useResidentProfile";
 import BlockSelect from "@/components/BlockSelect";
 import FlatInput from "@/components/FlatInput";
+import { flatOptInCopy } from "@/lib/flatOptInCopy";
+import type { EventRecord } from "@/lib/types";
 
-/** "Is your flat taking part?" for a Flat Opt-in event (e.g. Trick or Treat):
+/** "Is your flat taking part?" for a Flat Opt-in event (e.g. Trick or Treat,
+ *  door-to-door carols), in the organiser's own wording for the event (see flatOptInCopy):
  *  block, flat, whether the door is open, and how many kids will go out. The flats that said yes are listed
  *  underneath, so children know whose doors to knock on. Answering again for
  *  the same flat just changes the answer. */
-export default function FlatOptIn({ eventId, open }: { eventId: string; open: boolean }) {
+export default function FlatOptIn({ event, open }: { event: EventRecord; open: boolean }) {
+  const eventId = event.event_id;
+  const copy = flatOptInCopy(event);
   const { profile, saveProfile, loaded } = useResidentProfile();
   // null until the visitor types, so their saved block/flat fills in once it
   // has loaded without needing an effect to copy it across.
@@ -64,7 +69,7 @@ export default function FlatOptIn({ eventId, open }: { eventId: string; open: bo
         <div className="space-y-3 rounded-xl border border-border bg-card p-4">
           {saved ? (
             <p className="text-sm text-green-700">
-              Thank you! Flat {saved.label}: {saved.participating ? "door open for trick or treat 🎃" : "door closed this time"}
+              Thank you! Flat {saved.label}: {saved.participating ? "taking part 🙌" : "not this time"}
               {saved.kids > 0 ? `, ${saved.kids} ${saved.kids === 1 ? "kid" : "kids"} joining` : ""}.{" "}
               <button type="button" onClick={() => setSaved(null)} className="font-semibold text-maroon underline">
                 Change answer
@@ -84,7 +89,7 @@ export default function FlatOptIn({ eventId, open }: { eventId: string; open: bo
               </div>
 
               <div className="space-y-2">
-                <p className="text-sm font-semibold">Will your flat welcome trick-or-treaters?</p>
+                <p className="text-sm font-semibold">{copy.question}</p>
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -109,7 +114,7 @@ export default function FlatOptIn({ eventId, open }: { eventId: string; open: bo
 
               {kidsSupported && (
               <div className="space-y-1">
-                <label className="text-sm font-semibold">Kids from your flat going trick-or-treating</label>
+                <label className="text-sm font-semibold">{copy.kidsLabel}</label>
                 <input
                   type="number"
                   inputMode="numeric"
@@ -158,7 +163,7 @@ export default function FlatOptIn({ eventId, open }: { eventId: string; open: bo
             href={`/events/${eventId}/report`}
             className="block rounded-xl border border-border bg-card py-3 text-center text-sm font-semibold text-maroon"
           >
-            🎃 Download the houses list (PDF)
+            Download the houses list (PDF)
           </Link>
         )}
         <p className="pt-1 text-xs font-semibold tracking-wide uppercase text-muted">Flats welcoming</p>

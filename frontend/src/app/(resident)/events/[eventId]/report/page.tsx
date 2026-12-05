@@ -7,12 +7,13 @@ import { api } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
 import { formatEventDate, formatEventTime } from "@/lib/date";
 import { eventCardTheme } from "@/lib/eventTheme";
+import { flatOptInCopy } from "@/lib/flatOptInCopy";
 import LoadingIndicator from "@/components/LoadingIndicator";
 
 const KEEP_COLOURS = { WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" } as React.CSSProperties;
 
 /** A cute, printable "houses to visit" sheet for a Flat Opt-in event (Trick
- *  or Treat): the flats that said yes, grouped by block, each with a tick-box
+ *  or Treat, door-to-door carols), with the organiser's own tips (flatOptInCopy): the flats that said yes, grouped by block, each with a tick-box
  *  so families can mark houses off as they go. "Save as PDF" is the browser's
  *  own print dialog, so it works on phones and laptops with nothing to
  *  install. */
@@ -33,12 +34,10 @@ export default function FlatOptInReportPage({ params }: { params: Promise<{ even
   const accent = theme?.accent ?? "var(--saffron)";
   const byBlock = new Map<string, string[]>();
   flats.participating.forEach((f) => byBlock.set(f.block, [...(byBlock.get(f.block) ?? []), f.flat_number]));
-  const halloween = /halloween/i.test(event.name);
+  const copy = flatOptInCopy(event);
   // The browser names a saved PDF after the page title, so set it to a tidy
-  // file name: "Brigade Woods Halloween 2026".
-  const fileName = halloween
-    ? `${communityName} Halloween ${new Date(event.date).toLocaleDateString("en-CA", { year: "numeric", timeZone: "Asia/Kolkata" })}`
-    : `${communityName} ${event.name}`;
+  // file name: "Brigade Woods Door to Door Carol".
+  const fileName = `${communityName} ${event.name}`;
   function printList() {
     const previous = document.title;
     document.title = fileName;
@@ -77,7 +76,7 @@ export default function FlatOptInReportPage({ params }: { params: Promise<{ even
         className="rounded-2xl px-5 py-6 text-center text-white"
         style={{ background: primary, ...KEEP_COLOURS }}
       >
-        <p className="text-4xl">{halloween ? "🎃 👻 🦇" : "🎉"}</p>
+        <p className="text-4xl">🏠</p>
         <h1 className="mt-2 text-2xl font-extrabold tracking-wide">{event.name}</h1>
         <p className="mt-1 text-sm opacity-90">{when}</p>
         <div className="mt-4 flex justify-center gap-3">
@@ -88,7 +87,7 @@ export default function FlatOptInReportPage({ params }: { params: Promise<{ even
           {flats.kidsTotal !== undefined && (
             <div className="rounded-xl px-4 py-2" style={{ background: accent, color: "#1b1026", ...KEEP_COLOURS }}>
               <p className="text-2xl font-extrabold leading-none">{flats.kidsTotal}</p>
-              <p className="text-[11px] font-semibold">little monsters out</p>
+              <p className="text-[11px] font-semibold">kids joining</p>
             </div>
           )}
         </div>
@@ -96,13 +95,12 @@ export default function FlatOptInReportPage({ params }: { params: Promise<{ even
 
       <section className="rounded-2xl border-2 border-dashed border-border bg-card p-4 text-sm print:break-inside-avoid">
         <p className="font-bold" style={{ color: accent === "var(--saffron)" ? undefined : accent }}>
-          Trick-or-treat tips {halloween ? "🍬" : ""}
+          Tips
         </p>
         <ul className="mt-1 space-y-0.5 text-muted">
-          <li>🚪 Knock only on the houses listed here, they&apos;re expecting you.</li>
-          <li>🗣️ Say &ldquo;Trick or Treat!&rdquo; and don&apos;t forget a big thank you.</li>
-          <li>👨‍👩‍👧 Little ones go with a grown-up. Stay together, stay safe.</li>
-          <li>✅ Tick each house as you go.</li>
+          {copy.tips.map((tip) => (
+            <li key={tip}>{tip}</li>
+          ))}
         </ul>
       </section>
 
@@ -116,7 +114,7 @@ export default function FlatOptInReportPage({ params }: { params: Promise<{ even
             style={{ borderColor: accent, ...KEEP_COLOURS }}
           >
             <p className="mb-2 flex items-center justify-between text-sm font-extrabold">
-              <span>{halloween ? "🏚️" : "🏠"} Block {block}</span>
+              <span>🏠 Block {block}</span>
               <span className="text-xs font-semibold text-muted">{list.length} {list.length === 1 ? "house" : "houses"}</span>
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -135,7 +133,7 @@ export default function FlatOptInReportPage({ params }: { params: Promise<{ even
       </div>
 
       <p className="pb-6 text-center text-sm font-semibold print:break-inside-avoid" style={{ color: accent === "var(--saffron)" ? undefined : accent }}>
-        {halloween ? "Happy Halloween, Brigade Woods! 👻🎃" : "Have a wonderful time!"}
+        Have a wonderful time, {communityName}!
         <span className="mt-1 block text-[11px] font-normal text-muted">List as of {asOf}. Houses can still be added, so check the page again.</span>
       </p>
     </div>

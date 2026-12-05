@@ -93,6 +93,11 @@ export type EventRecord = {
   rsvp_yes?: number | string;
   rsvp_no?: number | string;
   whatsapp_intro?: string;
+  /** Flat Opt-in only: the organiser's own wording. Blank means neutral defaults (flatOptInCopy.ts). */
+  optin_question?: string;
+  optin_kids_question?: string;
+  /** One tip per line, printed on the route sheet. */
+  optin_tips?: string;
   /** "TRUE"/true when the event is hidden from lists and reachable only by its direct link. */
   unlisted?: string | boolean;
 };

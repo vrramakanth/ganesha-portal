@@ -65,6 +65,20 @@ function listEvents() {
   return getEventRows_();
 }
 
+/** A Flat Opt-in event's own wording, written by the organiser: the question
+ *  residents answer, the kids question, and tips for the route sheet (one per
+ *  line). Blank means the frontend's neutral defaults, so no festival's
+ *  wording is baked into the code. */
+const OPTIN_COLUMNS = ["optin_question", "optin_kids_question", "optin_tips"];
+
+function optinFields_(payload) {
+  return {
+    optin_question: String(payload.optinQuestion || "").trim(),
+    optin_kids_question: String(payload.optinKidsQuestion || "").trim(),
+    optin_tips: String(payload.optinTips || "").trim(),
+  };
+}
+
 function createEvent(volunteer, payload) {
   requirePermission(volunteer, "Events");
   requireFields(payload, ["name", "date", "startTime", "location", "category"]);
@@ -73,6 +87,7 @@ function createEvent(volunteer, payload) {
   ensureColumn(sheet, "sub_categories");
   ensureColumn(sheet, "whatsapp_intro");
   ensureColumn(sheet, "unlisted");
+  OPTIN_COLUMNS.forEach((c) => ensureColumn(sheet, c));
 
   const event = {
     event_id: `EVT-${Utilities.getUuid().slice(0, 8)}`,
@@ -100,6 +115,7 @@ function createEvent(volunteer, payload) {
     // Unlisted events are left out of the portal's own lists but still open
     // at their direct link (e.g. from the hub) and take registrations.
     unlisted: payload.unlisted ? "TRUE" : "FALSE",
+    ...optinFields_(payload),
   };
   appendObject(sheet, event);
   invalidateEventsCache();
@@ -122,6 +138,7 @@ function updateEvent(volunteer, eventId, payload) {
     ensureColumn(sheet, "sub_categories");
     ensureColumn(sheet, "whatsapp_intro");
     ensureColumn(sheet, "unlisted");
+    OPTIN_COLUMNS.forEach((c) => ensureColumn(sheet, c));
     const rowIndex = findRowIndexById(sheet, "event_id", eventId);
     if (rowIndex === -1) throw new ApiError("Unknown event", 404);
     const before = getRowObject(sheet, rowIndex);
@@ -142,6 +159,7 @@ function updateEvent(volunteer, eventId, payload) {
       sub_categories: buildSubCategories(payload.category, payload.subCategories),
       whatsapp_intro: payload.whatsappIntro || "",
       unlisted: payload.unlisted ? "TRUE" : "FALSE",
+      ...optinFields_(payload),
     };
     updateRowFields(sheet, rowIndex, fields);
     invalidateEventsCache();
