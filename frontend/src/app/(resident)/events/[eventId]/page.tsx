@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!event) return {};
   // An event with a ready-made picture (e.g. Children's Day) uses it; the rest
   // get this folder's generated opengraph-image.
-  const image = eventCardTheme(event.name)?.image;
+  const image = eventCardTheme(event)?.image;
   const images = image ? [{ url: image, width: 1200, height: 630, alt: event.name }] : undefined;
   return {
     title: event.name,

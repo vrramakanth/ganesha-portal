@@ -74,7 +74,53 @@ type EventFormValues = {
   optinKidsQuestion: string;
   optinTips: string;
   unlisted: boolean;
+  lookPrimary: string;
+  lookAccent: string;
+  lookDecor: string;
+  lookImage: string;
+  bannerTitle: string;
+  bannerHeadline: string;
+  bannerLine: string;
+  feedbackChips: string;
 };
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const LOOK_PRESETS = ["#1457c9", "#c8102e", "#2e8b57", "#7a4dd8", "#1b1026", "#d99a00"];
+
+/** A colour as typed text (blank = the festival's own), with a swatch and a few ready colours. */
+function ColourField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="space-y-1">
+      <label className="text-[11px] font-semibold text-muted uppercase tracking-wide">{label}</label>
+      <div className="flex items-center gap-2">
+        <span
+          className="h-8 w-8 shrink-0 rounded-lg border border-border"
+          style={HEX.test(value) ? { backgroundColor: value } : undefined}
+          aria-hidden="true"
+        />
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value.trim())}
+          placeholder="#1457c9, blank = default"
+          maxLength={7}
+          className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+        />
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {LOOK_PRESETS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => onChange(c)}
+            aria-label={`Use ${c}`}
+            className="h-6 w-6 rounded-full border border-border"
+            style={{ backgroundColor: c }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** Shared by "+ New Event" and "Edit" — keyed by the parent on the event's
  *  id (or "new") so switching which event is being edited remounts this
@@ -93,6 +139,8 @@ function EventForm({
   error: string | null;
 }) {
   const [category, setCategory] = useState(event?.category ?? "General");
+  const [lookPrimary, setLookPrimary] = useState(event?.look_primary ?? "");
+  const [lookAccent, setLookAccent] = useState(event?.look_accent ?? "");
   const [subCategories, setSubCategories] = useState<string[]>(parseSubCategories(event?.sub_categories));
   const isCultural = category === "Cultural";
   const isFlatOptIn = category === "Flat Opt-in";
@@ -127,6 +175,14 @@ function EventForm({
       optinKidsQuestion: String(form.get("optinKidsQuestion") || ""),
       optinTips: String(form.get("optinTips") || ""),
       unlisted: form.get("unlisted") === "on",
+      lookPrimary,
+      lookAccent,
+      lookDecor: String(form.get("lookDecor") || ""),
+      lookImage: String(form.get("lookImage") || "").trim(),
+      bannerTitle: String(form.get("bannerTitle") || ""),
+      bannerHeadline: String(form.get("bannerHeadline") || ""),
+      bannerLine: String(form.get("bannerLine") || ""),
+      feedbackChips: String(form.get("feedbackChips") || ""),
     });
   }
 
@@ -285,6 +341,74 @@ function EventForm({
         </p>
       </div>
 
+      <details className="rounded-lg border border-border p-3" open={Boolean(event?.look_primary || event?.banner_headline || event?.banner_title)}>
+        <summary className="cursor-pointer text-xs font-semibold text-muted uppercase tracking-wide">
+          Look and banner (optional)
+        </summary>
+        <div className="mt-3 space-y-3">
+          <p className="text-xs text-muted">
+            Give this event its own look on its share card and page. Leave everything blank to use the festival&apos;s.
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <ColourField label="Main colour" value={lookPrimary} onChange={setLookPrimary} />
+            <ColourField label="Accent colour" value={lookAccent} onChange={setLookAccent} />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-muted uppercase tracking-wide">Decoration on the share card</label>
+            <select
+              name="lookDecor"
+              defaultValue={event?.look_decor ?? ""}
+              className="w-full rounded-lg border border-border bg-card px-3 py-2.5 text-sm"
+            >
+              <option value="">None</option>
+              <option value="balloons">Balloons</option>
+              <option value="pumpkin">Pumpkins</option>
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-muted uppercase tracking-wide">Share picture (optional)</label>
+            <input
+              name="lookImage"
+              defaultValue={event?.look_image}
+              placeholder="/images/my-poster.jpg or https://…  (1200×630 works best)"
+              className="w-full rounded-lg border border-border px-3 py-2.5 text-sm"
+            />
+            <p className="text-xs text-muted">A ready-made picture shown on the WhatsApp link card instead of the colour card.</p>
+          </div>
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold text-muted uppercase tracking-wide">Banner at the top of the page</p>
+            <input
+              name="bannerTitle"
+              defaultValue={event?.banner_title}
+              placeholder="Small title, e.g. Children's Day 2026 : Fiesta Fantasia 2.0"
+              className="w-full rounded-lg border border-border px-3 py-2.5 text-sm"
+            />
+            <input
+              name="bannerHeadline"
+              defaultValue={event?.banner_headline}
+              placeholder="Headline, e.g. Eat, Play, Laugh, Repeat!"
+              className="w-full rounded-lg border border-border px-3 py-2.5 text-sm"
+            />
+            <textarea
+              name="bannerLine"
+              defaultValue={event?.banner_line}
+              rows={3}
+              placeholder="One or two lines of detail"
+              className="w-full rounded-lg border border-border px-3 py-2.5 text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-muted uppercase tracking-wide">Feedback choices (optional)</label>
+            <input
+              name="feedbackChips"
+              defaultValue={event?.feedback_chips}
+              placeholder="What people can pick as enjoyed, comma-separated: Stalls, Tambola, Food"
+              className="w-full rounded-lg border border-border px-3 py-2.5 text-sm"
+            />
+          </div>
+        </div>
+      </details>
+
       <label className="flex items-start gap-2 rounded-lg border border-border p-3 text-sm">
         <input type="checkbox" name="unlisted" defaultChecked={event ? isUnlisted(event) : false} className="mt-0.5" />
         <span>
@@ -368,6 +492,14 @@ export default function VolunteerEventsPage() {
         optinKidsQuestion: values.optinKidsQuestion,
         optinTips: values.optinTips,
         unlisted: values.unlisted,
+        lookPrimary: values.lookPrimary,
+        lookAccent: values.lookAccent,
+        lookDecor: values.lookDecor,
+        lookImage: values.lookImage,
+        bannerTitle: values.bannerTitle,
+        bannerHeadline: values.bannerHeadline,
+        bannerLine: values.bannerLine,
+        feedbackChips: values.feedbackChips,
       };
       if (editingEvent) {
         await api.volunteer.updateEvent(idToken as string, editingEvent.event_id, payload);

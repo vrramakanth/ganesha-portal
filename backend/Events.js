@@ -70,15 +70,58 @@ function listEvents() {
  *  question, and tips for the route sheet (one per line); blank means the
  *  frontend's neutral defaults, so no festival's wording is baked into the
  *  code. And extra days for an event that runs on more than one date. */
-const EXTRA_EVENT_COLUMNS = ["optin_question", "optin_kids_question", "optin_tips", "more_dates"];
+const LOOK_COLUMNS = [
+  "look_primary",
+  "look_accent",
+  "look_decor",
+  "look_image",
+  "banner_title",
+  "banner_headline",
+  "banner_line",
+  "feedback_chips",
+];
+const EXTRA_EVENT_COLUMNS = ["optin_question", "optin_kids_question", "optin_tips", "more_dates"].concat(LOOK_COLUMNS);
+const LOOK_DECORS = ["balloons", "pumpkin"];
+
+/** An event's own look: link-card colours, decoration and picture, the banner
+ *  at the top of its page, and the choices offered on its feedback form. All
+ *  optional; blank means the festival's default look. Invalid colours,
+ *  decorations and image addresses are dropped rather than stored. The look is
+ *  only rewritten when the request carries it (an older admin page that
+ *  doesn't know these fields leaves them alone). */
+function lookFields_(payload) {
+  const keys = ["lookPrimary", "lookAccent", "lookDecor", "lookImage", "bannerTitle", "bannerHeadline", "bannerLine", "feedbackChips"];
+  if (!keys.some((k) => payload[k] !== undefined)) return {};
+  const hex = (v) => (/^#[0-9a-fA-F]{6}$/.test(String(v || "").trim()) ? String(v).trim() : "");
+  const image = String(payload.lookImage || "").trim();
+  const chips = String(payload.feedbackChips || "")
+    .split(/[,\n]/)
+    .map((c) => c.trim().slice(0, 40))
+    .filter(Boolean)
+    .slice(0, 12)
+    .join(", ");
+  return {
+    look_primary: hex(payload.lookPrimary),
+    look_accent: hex(payload.lookAccent),
+    look_decor: LOOK_DECORS.indexOf(String(payload.lookDecor || "")) === -1 ? "" : String(payload.lookDecor),
+    look_image: /^(\/[A-Za-z0-9_\-./]+|https:\/\/[^\s]+)$/.test(image) ? image.slice(0, 500) : "",
+    banner_title: String(payload.bannerTitle || "").trim().slice(0, 120),
+    banner_headline: String(payload.bannerHeadline || "").trim().slice(0, 200),
+    banner_line: String(payload.bannerLine || "").trim().slice(0, 400),
+    feedback_chips: chips,
+  };
+}
 
 function extraEventFields_(payload) {
-  return {
-    optin_question: String(payload.optinQuestion || "").trim(),
-    optin_kids_question: String(payload.optinKidsQuestion || "").trim(),
-    optin_tips: String(payload.optinTips || "").trim(),
-    more_dates: moreDates_(payload.moreDates, payload.date),
-  };
+  return Object.assign(
+    {
+      optin_question: String(payload.optinQuestion || "").trim(),
+      optin_kids_question: String(payload.optinKidsQuestion || "").trim(),
+      optin_tips: String(payload.optinTips || "").trim(),
+      more_dates: moreDates_(payload.moreDates, payload.date),
+    },
+    lookFields_(payload)
+  );
 }
 
 /** Extra days for a multi-day event (e.g. carols over three evenings), kept
