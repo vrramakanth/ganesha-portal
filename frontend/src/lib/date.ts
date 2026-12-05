@@ -169,13 +169,16 @@ export function nextOccurrence(event: MultiDayEvent): EventOccurrence | null {
   return occ.find((o) => o.day >= today) ?? occ[occ.length - 1] ?? null;
 }
 
-/** For the Home "Upcoming" card: the next day the event runs ("Today",
- *  "Tomorrow", "14 Dec"), plus how many days it runs when it's more than one. */
+/** For the Home "Upcoming" card: "Today", "Tomorrow" or "14 Dec" for a
+ *  one-day event; every day for a multi-day one, "14 & 15 Dec" (or
+ *  "30 Dec & 2 Jan" across months). */
 export function formatEventWhenMulti(event: MultiDayEvent): string {
   const days = eventDays(event);
-  const next = nextOccurrence(event);
-  if (days.length <= 1 || !next) return formatEventWhen(event.date);
-  return `${formatEventWhen(dayDate(next.day).toISOString())} · ${days.length} days`;
+  if (days.length <= 1) return formatEventWhen(event.date);
+  const sameMonth = days.every((d) => d.slice(0, 7) === days[0].slice(0, 7));
+  if (!sameMonth) return joinList(days.map(shortDay));
+  const month = dayDate(days[0]).toLocaleDateString("en-IN", { month: "short", timeZone: "Asia/Kolkata" });
+  return `${joinList(days.map((d) => String(Number(d.slice(8)))))} ${month}`;
 }
 
 /** Time of the next day the event runs, e.g. "7:00 PM", for the Home card. */
