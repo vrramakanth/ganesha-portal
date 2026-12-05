@@ -102,6 +102,18 @@ export type EventRecord = {
   optin_tips?: string;
   /** "TRUE"/true when the event is hidden from lists and reachable only by its direct link. */
   unlisted?: string | boolean;
+  /** The event's own look, all optional (blank = the festival's look): link-card colours (#rrggbb),
+   *  decoration ("balloons" | "pumpkin") and a ready-made share picture (a /path or https link). */
+  look_primary?: string;
+  look_accent?: string;
+  look_decor?: string;
+  look_image?: string;
+  /** The coloured banner at the top of the event page. */
+  banner_title?: string;
+  banner_headline?: string;
+  banner_line?: string;
+  /** Choices on the after-event feedback form, comma-separated. */
+  feedback_chips?: string;
 };
 
 export type PublicStats = {

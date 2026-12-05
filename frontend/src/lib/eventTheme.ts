@@ -1,12 +1,41 @@
-/** A link-card look for an event that isn't the festival's own theme — a
- *  Halloween night held inside a Rajyotsava portal shouldn't be shared as a
- *  red-and-yellow Rajyotsava card. Matched on the event's name, so there's
- *  nothing to set up: name it "Halloween …" and its card follows. */
-/** `image` is a ready-made picture (under /public) used as the link-card
- *  picture instead of the generated colour card. */
+/** The look of an event's link card (and its list sheet): colours, a
+ *  decoration and an optional ready-made picture. An event carries its own look
+ *  (set in Admin > Events > "Look and banner"); an event with none set uses the
+ *  festival's. The name checks at the bottom are the older way, kept only so
+ *  events made before those fields existed keep their look until someone fills
+ *  them in. */
 export type EventCardTheme = { primary: string; accent: string; decor?: "pumpkin" | "balloons"; image?: string };
 
-export function eventCardTheme(eventName: string): EventCardTheme | null {
+/** The fields of an event that decide its look. */
+export type EventLook = {
+  name: string;
+  look_primary?: string;
+  look_accent?: string;
+  look_decor?: string;
+  look_image?: string;
+};
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const DEFAULT_ACCENT = "#ffd23f";
+
+export function eventCardTheme(event: EventLook): EventCardTheme | null {
+  const primary = (event.look_primary ?? "").trim();
+  if (HEX.test(primary)) {
+    const accent = (event.look_accent ?? "").trim();
+    const decor = event.look_decor === "pumpkin" || event.look_decor === "balloons" ? event.look_decor : undefined;
+    const image = (event.look_image ?? "").trim();
+    return {
+      primary,
+      accent: HEX.test(accent) ? accent : DEFAULT_ACCENT,
+      ...(decor ? { decor } : {}),
+      ...(image ? { image } : {}),
+    };
+  }
+  return legacyTheme(event.name);
+}
+
+/** Looks from before events carried their own: matched on the name. */
+function legacyTheme(eventName: string): EventCardTheme | null {
   if (/halloween/i.test(eventName)) return { primary: "#1b1026", accent: "#ff7a00", decor: "pumpkin" };
   // The apostrophe may be straight (') or the curly one phone keyboards type (’).
   if (/child(?:ren)?['\u2018\u2019`]?s?\s*day|fiesta\s*fantasia/i.test(eventName)) {

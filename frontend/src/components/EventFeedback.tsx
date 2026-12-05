@@ -19,7 +19,7 @@ type Type = (typeof TYPES)[number]["value"];
  *  nothing is shown publicly unless one of them publishes it), tagged with the
  *  kind and the event's name so it's easy to pick out and sort. Before the
  *  event it leans towards ideas; afterwards, towards feedback. */
-export default function EventFeedback({ eventName, eventDate }: { eventName: string; eventDate: string }) {
+export default function EventFeedback({ eventName, eventDate, chips }: { eventName: string; eventDate: string; chips: string[] }) {
   const { profile } = useResidentProfile();
   // Decided once when the page opens (it can't change while someone is typing).
   const [eventOver] = useState(() => new Date(eventDate).getTime() <= Date.now());
@@ -61,7 +61,7 @@ export default function EventFeedback({ eventName, eventDate }: { eventName: str
   }
 
   // From the day of the event on, ask for a rating and a few quick answers.
-  if (eventOver) return <EventRatingFeedback eventName={eventName} />;
+  if (eventOver) return <EventRatingFeedback eventName={eventName} likes={chips} />;
 
   if (done) {
     return (

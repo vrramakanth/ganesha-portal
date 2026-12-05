@@ -4,7 +4,8 @@ import EventFeedback from "@/components/EventFeedback";
 import MagicMomentsButton from "@/components/MagicMomentsButton";
 import { splitMagicMoments } from "@/lib/magicMoments";
 import KidsStallForm from "@/components/KidsStallForm";
-import { kidsStallIntro } from "@/lib/kidsStallIntro";
+import { eventBanner, feedbackChips } from "@/lib/eventBanner";
+import { eventCardTheme } from "@/lib/eventTheme";
 import { HUB_URL } from "@/lib/hub";
 import { isUnlisted } from "@/lib/events";
 import FlatOptIn from "@/components/FlatOptIn";
@@ -199,6 +200,8 @@ export default function EventDetailClient({ eventId }: { eventId: string }) {
   const canRegister = event.status === "OPEN" && Number(event.fee || 0) === 0 && !wrappedUp;
   const isCultural = event.category === "Cultural";
   const description = splitMagicMoments(event.description ?? "");
+  const banner = eventBanner(event);
+  const look = eventCardTheme(event);
 
   function updatePerformance(key: string, patch: Partial<Performance>) {
     setPerformances((prev) => prev.map((p) => (p.key === key ? { ...p, ...patch } : p)));
@@ -322,15 +325,25 @@ export default function EventDetailClient({ eventId }: { eventId: string }) {
         backHref={isUnlisted(event) ? HUB_URL : "/events"}
         backLabel={isUnlisted(event) ? "← Namma Habba" : "← Events"}
       />
-      {event.category === "Kids Stall" && kidsStallIntro(event.name) && (
-        <div className="rounded-2xl bg-[#1457c9] p-4 text-white shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wide text-[#ffd23f]">🎈 {kidsStallIntro(event.name)!.title}</p>
-          <p className="mt-1.5 text-base font-bold leading-snug">{kidsStallIntro(event.name)!.headline}</p>
-          <p className="mt-1.5 text-sm text-white/90">{kidsStallIntro(event.name)!.line}</p>
+      {banner && (
+        <div
+          className="rounded-2xl bg-maroon p-4 text-white shadow-sm"
+          style={look ? { backgroundColor: look.primary } : undefined}
+        >
+          {banner.title && (
+            <p
+              className="text-xs font-bold uppercase tracking-wide"
+              style={{ color: look?.accent ?? "#ffd23f" }}
+            >
+              {banner.title}
+            </p>
+          )}
+          {banner.headline && <p className="mt-1.5 text-base font-bold leading-snug">{banner.headline}</p>}
+          {banner.line && <p className="mt-1.5 text-sm text-white/90">{banner.line}</p>}
         </div>
       )}
       {description.text &&
-        (event.category === "Kids Stall" && kidsStallIntro(event.name) ? (
+        (banner ? (
           <details className="rounded-xl border border-border bg-card p-3 text-sm">
             <summary className="cursor-pointer text-xs font-semibold">Read the full details</summary>
             <p className="mt-2 text-sm text-muted whitespace-pre-line">
@@ -374,7 +387,7 @@ export default function EventDetailClient({ eventId }: { eventId: string }) {
       )}
 
       {(event.category === "Flat Opt-in" || event.category === "Kids Stall") && (
-        <EventFeedback eventName={event.name} eventDate={eventLastDay(event)} />
+        <EventFeedback eventName={event.name} eventDate={eventLastDay(event)} chips={feedbackChips(event)} />
       )}
 
       {isCultural && !canRegister && (

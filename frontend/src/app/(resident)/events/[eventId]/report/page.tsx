@@ -29,7 +29,7 @@ export default function FlatOptInReportPage({ params }: { params: Promise<{ even
     return <p className="px-5 pt-8 text-sm text-red-600">{error ?? "Could not load the list."}</p>;
   }
 
-  const theme = eventCardTheme(event.name);
+  const theme = eventCardTheme(event);
   const primary = theme?.primary ?? "var(--maroon)";
   const accent = theme?.accent ?? "var(--saffron)";
   const byBlock = new Map<string, string[]>();

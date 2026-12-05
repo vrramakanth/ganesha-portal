@@ -11,7 +11,7 @@ export default async function Image({ params }: { params: Promise<{ eventId: str
   const [festival, event] = await Promise.all([festivalPreview(), eventPreview(eventId)]);
   // An event with its own look (e.g. Halloween) isn't dressed in the host
   // festival's colours or named after it.
-  const theme = event ? eventCardTheme(event.name) : null;
+  const theme = event ? eventCardTheme(event) : null;
   return ogCard({
     primary: theme?.primary ?? festival?.primary ?? "#7a1330",
     accent: theme?.accent ?? festival?.accent ?? "#f4791f",

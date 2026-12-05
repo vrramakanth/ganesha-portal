@@ -3,19 +3,15 @@
 import { useState } from "react";
 import { api, ApiClientError } from "@/lib/api";
 import { useResidentProfile } from "@/lib/useResidentProfile";
-import { kidsStallIntro } from "@/lib/kidsStallIntro";
 
 const ROLES = ["I took part", "I'm a parent", "I visited"];
-const STALL_LIKES = ["The stalls", "Tambola", "Food", "Games", "Arts & crafts", "The kids' energy", "The cause"];
-const GENERAL_LIKES = ["The activities", "Food", "Meeting neighbours", "The organisation", "The vibe"];
 
 /** After an event: a short feedback form (stars, who you are, what you liked,
  *  what to improve, ideas for the next events). It is sent as one message to
  *  the festival's ordinary Feedback list, one labelled line per answer, so
  *  volunteers read it in Admin → Feedback like any other feedback. */
-export default function EventRatingFeedback({ eventName }: { eventName: string }) {
+export default function EventRatingFeedback({ eventName, likes }: { eventName: string; likes: string[] }) {
   const { profile } = useResidentProfile();
-  const likes = kidsStallIntro(eventName) ? STALL_LIKES : GENERAL_LIKES;
   const [rating, setRating] = useState(0);
   const [role, setRole] = useState("");
   const [liked, setLiked] = useState<string[]>([]);

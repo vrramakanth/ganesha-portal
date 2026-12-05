@@ -385,6 +385,14 @@ export const api = {
         optinKidsQuestion?: string;
         optinTips?: string;
         unlisted?: boolean;
+        lookPrimary?: string;
+        lookAccent?: string;
+        lookDecor?: string;
+        lookImage?: string;
+        bannerTitle?: string;
+        bannerHeadline?: string;
+        bannerLine?: string;
+        feedbackChips?: string;
       }
     ) => apiPost<EventRecord>("volunteer.events.create", { idToken, ...payload }),
     updateEvent: (
@@ -408,6 +416,14 @@ export const api = {
         optinKidsQuestion?: string;
         optinTips?: string;
         unlisted?: boolean;
+        lookPrimary?: string;
+        lookAccent?: string;
+        lookDecor?: string;
+        lookImage?: string;
+        bannerTitle?: string;
+        bannerHeadline?: string;
+        bannerLine?: string;
+        feedbackChips?: string;
       }
     ) => apiPost<EventRecord>("volunteer.events.update", { idToken, eventId, ...payload }),
     updateEventStatus: (idToken: string, eventId: string, status: string) =>

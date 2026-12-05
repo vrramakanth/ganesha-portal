@@ -62,11 +62,32 @@ export async function festivalPreview(): Promise<FestivalPreview | null> {
   };
 }
 
-export type EventPreview = { name: string; when: string; location: string; description: string };
+export type EventPreview = {
+  name: string;
+  when: string;
+  location: string;
+  description: string;
+  look_primary?: string;
+  look_accent?: string;
+  look_decor?: string;
+  look_image?: string;
+};
 
 export async function eventPreview(eventId: string): Promise<EventPreview | null> {
   const events = await backendGet<
-    { event_id: string; name: string; description: string; date: string; start_time: string; location: string; status: string }[]
+    {
+      event_id: string;
+      name: string;
+      description: string;
+      date: string;
+      start_time: string;
+      location: string;
+      status: string;
+      look_primary?: string;
+      look_accent?: string;
+      look_decor?: string;
+      look_image?: string;
+    }[]
   >("events.list");
   const event = events?.find((e) => e.event_id === eventId);
   if (!event) return null;
@@ -74,7 +95,16 @@ export async function eventPreview(eventId: string): Promise<EventPreview | null
   // ("1899-12-30T03:53:50.000Z"); formatEventTime turns it into "9:15 AM".
   const when = [formatDate(event.date), formatTime(event.start_time)].filter(Boolean).join(" · ");
   const description = [when, event.location].filter(Boolean).join(" · ");
-  return { name: event.name, when, location: event.location ?? "", description: description || event.description || "" };
+  return {
+    name: event.name,
+    when,
+    location: event.location ?? "",
+    description: description || event.description || "",
+    look_primary: event.look_primary,
+    look_accent: event.look_accent,
+    look_decor: event.look_decor,
+    look_image: event.look_image,
+  };
 }
 
 function formatDate(value: string): string {
