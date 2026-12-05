@@ -11,7 +11,7 @@ import { useFestivalConfig } from "@/lib/FestivalConfigContext";
 import { photoAlbumUrl } from "@/lib/photoAlbum";
 import { HUB_URL } from "@/lib/hub";
 import { trackEvent } from "@/lib/track";
-import { formatCurrency, formatEventWhenMulti, formatEventTime } from "@/lib/date";
+import { formatCurrency, formatEventWhenMulti, formatNextTime } from "@/lib/date";
 import LoadingIndicator from "@/components/LoadingIndicator";
 import StatusBadge, { type BadgeTone } from "@/components/StatusBadge";
 import LinkifiedText from "@/components/LinkifiedText";
@@ -286,7 +286,7 @@ export default function Home() {
                     <p className="text-xs font-medium text-saffron-text">{formatEventWhenMulti(event)}</p>
                     <p className="font-semibold">{event.name}</p>
                   </div>
-                  <p className="text-sm text-muted">{formatEventTime(event.start_time)}</p>
+                  <p className="text-sm text-muted">{formatNextTime(event)}</p>
                 </div>
                 {(attending > 0 || isFreeOpen) && (
                   <div className="mt-1.5 flex items-center gap-2 flex-wrap">

@@ -82,14 +82,22 @@ function extraEventFields_(payload) {
 }
 
 /** Extra days for a multi-day event (e.g. carols over three evenings), kept
- *  as comma-separated YYYY-MM-DD alongside the main `date`. Invalid entries
- *  and repeats of the main date are dropped. */
+ *  alongside the main `date` as comma-separated "YYYY-MM-DD HH:MM" (the time
+ *  may be left off, meaning the event's own start time). Invalid entries and
+ *  a bare repeat of the main date are dropped. */
 function moreDates_(moreDates, mainDate) {
   const list = Array.isArray(moreDates) ? moreDates : String(moreDates || "").split(",");
   const days = list
-    .map((d) => String(d).trim())
-    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d !== String(mainDate));
+    .map((d) => String(d).trim().replace(/\s+/, " "))
+    .filter((d) => /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(d) && d !== String(mainDate));
   return [...new Set(days)].sort().join(",");
+}
+
+/** Rewrites the more_dates cell as plain text: a lone "2026-12-15 19:00"
+ *  would otherwise be turned into a Sheets date-time. */
+function writeMoreDatesAsText_(sheet, rowIndex, text) {
+  const col = getHeaders(sheet).indexOf("more_dates") + 1;
+  if (col > 0) sheet.getRange(rowIndex, col).setNumberFormat("@").setValue(text);
 }
 
 function createEvent(volunteer, payload) {
@@ -131,6 +139,7 @@ function createEvent(volunteer, payload) {
     ...extraEventFields_(payload),
   };
   appendObject(sheet, event);
+  writeMoreDatesAsText_(sheet, findRowIndexById(sheet, "event_id", event.event_id), event.more_dates);
   invalidateEventsCache();
   logAudit(volunteer.email, "Created event", "Event", event.event_id, "", event.name);
   return event;
@@ -175,6 +184,7 @@ function updateEvent(volunteer, eventId, payload) {
       ...extraEventFields_(payload),
     };
     updateRowFields(sheet, rowIndex, fields);
+    writeMoreDatesAsText_(sheet, rowIndex, fields.more_dates);
     invalidateEventsCache();
     logAudit(volunteer.email, "Edited event", "Event", eventId, before.name, fields.name);
     return Object.assign({}, before, fields, { event_id: eventId });

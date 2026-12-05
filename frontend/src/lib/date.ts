@@ -89,47 +89,103 @@ export function parseFestivalDateRange(dates: string): { iso: string; label: str
   return days;
 }
 
-/** Every day an event runs on, as sorted "YYYY-MM-DD" (India time): its main
- *  date plus any extra days in `more_dates` (comma-separated). An extra day
- *  may come back from Sheets as a full timestamp, which is read the same
- *  way as the main date. */
-export function eventDays(event: { date: string; more_dates?: string }): string[] {
-  const all = [event.date, ...String(event.more_dates ?? "").split(",")]
-    .map((d) => d.trim())
-    .filter((d) => d && !Number.isNaN(new Date(d).getTime()))
-    .map(toDateInputValue);
-  return [...new Set(all)].sort();
+type MultiDayEvent = { date: string; start_time: string; more_dates?: string };
+
+/** One day an event runs on: "YYYY-MM-DD" and "HH:MM" (24-hour), both India time. */
+export type EventOccurrence = { day: string; time: string };
+
+/** Every day an event runs on, sorted: its main date and start time, plus any
+ *  extra days in `more_dates` (comma-separated "YYYY-MM-DD HH:MM"; an entry
+ *  with no time uses the event's start time). An older entry that Sheets
+ *  turned into a timestamp is read as its India-time date. */
+export function eventOccurrences(event: MultiDayEvent): EventOccurrence[] {
+  const mainTime = event.start_time && !Number.isNaN(new Date(event.start_time).getTime())
+    ? toTimeInputValue(event.start_time)
+    : "";
+  const out: EventOccurrence[] = [];
+  if (!Number.isNaN(new Date(event.date).getTime())) out.push({ day: toDateInputValue(event.date), time: mainTime });
+  for (const raw of String(event.more_dates ?? "").split(",")) {
+    const entry = raw.trim();
+    const m = entry.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?$/);
+    if (m) out.push({ day: m[1], time: m[2] ?? mainTime });
+    else if (entry && !Number.isNaN(new Date(entry).getTime())) out.push({ day: toDateInputValue(entry), time: mainTime });
+  }
+  const seen = new Set<string>();
+  return out
+    .filter((o) => !seen.has(`${o.day} ${o.time}`) && seen.add(`${o.day} ${o.time}`))
+    .sort((a, b) => `${a.day} ${a.time}`.localeCompare(`${b.day} ${b.time}`));
 }
 
-/** "14 Dec 2026", or for a multi-day event "14, 15 & 18 Dec 2026"
+/** Every day an event runs on, as sorted unique "YYYY-MM-DD". */
+export function eventDays(event: MultiDayEvent): string[] {
+  return [...new Set(eventOccurrences(event).map((o) => o.day))];
+}
+
+/** "19:00" → "7:00 PM". */
+function formatClock(hhmm: string): string {
+  if (!hhmm) return "";
+  const [h, m] = hhmm.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+const dayDate = (day: string) => new Date(`${day}T12:00:00+05:30`);
+const shortDay = (day: string) =>
+  dayDate(day).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+
+function joinList(parts: string[]): string {
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} & ${parts[parts.length - 1]}`;
+}
+
+/** The dates on their own: "14 Dec 2026", or "14, 15 & 16 Dec 2026"
  *  (or "30 Dec 2026 & 2 Jan 2027" across months). */
-export function formatEventDates(event: { date: string; more_dates?: string }): string {
+export function formatEventDates(event: MultiDayEvent): string {
   const days = eventDays(event);
   if (days.length <= 1) return formatEventDate(event.date);
-  const join = (parts: string[]) =>
-    parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} & ${parts[parts.length - 1]}`;
   const sameMonth = days.every((d) => d.slice(0, 7) === days[0].slice(0, 7));
-  if (!sameMonth) return join(days.map((d) => formatEventDate(`${d}T12:00:00+05:30`)));
-  const monthYear = new Date(`${days[0]}T12:00:00+05:30`).toLocaleDateString("en-IN", {
+  if (!sameMonth) return joinList(days.map((d) => formatEventDate(dayDate(d).toISOString())));
+  const monthYear = dayDate(days[0]).toLocaleDateString("en-IN", {
     month: "short",
     year: "numeric",
     timeZone: "Asia/Kolkata",
   });
-  return `${join(days.map((d) => String(Number(d.slice(8)))))} ${monthYear}`;
+  return `${joinList(days.map((d) => String(Number(d.slice(8)))))} ${monthYear}`;
+}
+
+/** Dates and time together: "14 Dec 2026 · 7:00 PM", "14, 15 & 16 Dec 2026 ·
+ *  7:00 PM" when every day starts at the same time, or "14 Dec 7:00 PM,
+ *  15 Dec 6:30 PM & 16 Dec 7:00 PM" when the times differ. */
+export function formatEventSchedule(event: MultiDayEvent): string {
+  const occ = eventOccurrences(event);
+  if (occ.length <= 1 || occ.every((o) => o.time === occ[0].time)) {
+    return [formatEventDates(event), formatClock(occ[0]?.time ?? "")].filter(Boolean).join(" · ");
+  }
+  return joinList(occ.map((o) => [shortDay(o.day), formatClock(o.time)].filter(Boolean).join(" ")));
+}
+
+/** The next time the event runs (or its last, once it's all past). */
+export function nextOccurrence(event: MultiDayEvent): EventOccurrence | null {
+  const occ = eventOccurrences(event);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  return occ.find((o) => o.day >= today) ?? occ[occ.length - 1] ?? null;
 }
 
 /** For the Home "Upcoming" card: the next day the event runs ("Today",
  *  "Tomorrow", "14 Dec"), plus how many days it runs when it's more than one. */
-export function formatEventWhenMulti(event: { date: string; more_dates?: string }): string {
+export function formatEventWhenMulti(event: MultiDayEvent): string {
   const days = eventDays(event);
-  if (days.length <= 1) return formatEventWhen(event.date);
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  const next = days.find((d) => d >= today) ?? days[days.length - 1];
-  return `${formatEventWhen(`${next}T12:00:00+05:30`)} · ${days.length} days`;
+  const next = nextOccurrence(event);
+  if (days.length <= 1 || !next) return formatEventWhen(event.date);
+  return `${formatEventWhen(dayDate(next.day).toISOString())} · ${days.length} days`;
+}
+
+/** Time of the next day the event runs, e.g. "7:00 PM", for the Home card. */
+export function formatNextTime(event: MultiDayEvent): string {
+  const next = nextOccurrence(event);
+  return next?.time ? formatClock(next.time) : formatEventTime(event.start_time);
 }
 
 /** The last day an event runs, as a date string, e.g. to decide it's over. */
-export function eventLastDay(event: { date: string; more_dates?: string }): string {
+export function eventLastDay(event: MultiDayEvent): string {
   const days = eventDays(event);
   return days.length > 1 ? `${days[days.length - 1]}T23:59:59+05:30` : event.date;
 }
