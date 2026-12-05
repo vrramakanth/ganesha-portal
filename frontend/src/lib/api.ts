@@ -369,6 +369,7 @@ export const api = {
         name: string;
         description?: string;
         date: string;
+        moreDates?: string[];
         startTime: string;
         endTime?: string;
         location: string;
@@ -393,6 +394,7 @@ export const api = {
         name: string;
         description?: string;
         date: string;
+        moreDates?: string[];
         startTime: string;
         endTime?: string;
         location: string;

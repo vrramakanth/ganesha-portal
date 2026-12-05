@@ -65,18 +65,31 @@ function listEvents() {
   return getEventRows_();
 }
 
-/** A Flat Opt-in event's own wording, written by the organiser: the question
- *  residents answer, the kids question, and tips for the route sheet (one per
- *  line). Blank means the frontend's neutral defaults, so no festival's
- *  wording is baked into the code. */
-const OPTIN_COLUMNS = ["optin_question", "optin_kids_question", "optin_tips"];
+/** Optional event columns, added on first save. A Flat Opt-in event's own
+ *  wording, written by the organiser: the question residents answer, the kids
+ *  question, and tips for the route sheet (one per line); blank means the
+ *  frontend's neutral defaults, so no festival's wording is baked into the
+ *  code. And extra days for an event that runs on more than one date. */
+const EXTRA_EVENT_COLUMNS = ["optin_question", "optin_kids_question", "optin_tips", "more_dates"];
 
-function optinFields_(payload) {
+function extraEventFields_(payload) {
   return {
     optin_question: String(payload.optinQuestion || "").trim(),
     optin_kids_question: String(payload.optinKidsQuestion || "").trim(),
     optin_tips: String(payload.optinTips || "").trim(),
+    more_dates: moreDates_(payload.moreDates, payload.date),
   };
+}
+
+/** Extra days for a multi-day event (e.g. carols over three evenings), kept
+ *  as comma-separated YYYY-MM-DD alongside the main `date`. Invalid entries
+ *  and repeats of the main date are dropped. */
+function moreDates_(moreDates, mainDate) {
+  const list = Array.isArray(moreDates) ? moreDates : String(moreDates || "").split(",");
+  const days = list
+    .map((d) => String(d).trim())
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d !== String(mainDate));
+  return [...new Set(days)].sort().join(",");
 }
 
 function createEvent(volunteer, payload) {
@@ -87,7 +100,7 @@ function createEvent(volunteer, payload) {
   ensureColumn(sheet, "sub_categories");
   ensureColumn(sheet, "whatsapp_intro");
   ensureColumn(sheet, "unlisted");
-  OPTIN_COLUMNS.forEach((c) => ensureColumn(sheet, c));
+  EXTRA_EVENT_COLUMNS.forEach((c) => ensureColumn(sheet, c));
 
   const event = {
     event_id: `EVT-${Utilities.getUuid().slice(0, 8)}`,
@@ -115,7 +128,7 @@ function createEvent(volunteer, payload) {
     // Unlisted events are left out of the portal's own lists but still open
     // at their direct link (e.g. from the hub) and take registrations.
     unlisted: payload.unlisted ? "TRUE" : "FALSE",
-    ...optinFields_(payload),
+    ...extraEventFields_(payload),
   };
   appendObject(sheet, event);
   invalidateEventsCache();
@@ -138,7 +151,7 @@ function updateEvent(volunteer, eventId, payload) {
     ensureColumn(sheet, "sub_categories");
     ensureColumn(sheet, "whatsapp_intro");
     ensureColumn(sheet, "unlisted");
-    OPTIN_COLUMNS.forEach((c) => ensureColumn(sheet, c));
+    EXTRA_EVENT_COLUMNS.forEach((c) => ensureColumn(sheet, c));
     const rowIndex = findRowIndexById(sheet, "event_id", eventId);
     if (rowIndex === -1) throw new ApiError("Unknown event", 404);
     const before = getRowObject(sheet, rowIndex);
@@ -159,7 +172,7 @@ function updateEvent(volunteer, eventId, payload) {
       sub_categories: buildSubCategories(payload.category, payload.subCategories),
       whatsapp_intro: payload.whatsappIntro || "",
       unlisted: payload.unlisted ? "TRUE" : "FALSE",
-      ...optinFields_(payload),
+      ...extraEventFields_(payload),
     };
     updateRowFields(sheet, rowIndex, fields);
     invalidateEventsCache();

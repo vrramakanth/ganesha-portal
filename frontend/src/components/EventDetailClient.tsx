@@ -15,7 +15,7 @@ import { api, ApiClientError } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
 import { useFestivalConfig } from "@/lib/FestivalConfigContext";
 import { useResidentProfile } from "@/lib/useResidentProfile";
-import { formatEventDate, formatEventTime } from "@/lib/date";
+import { eventLastDay, formatEventDates, formatEventTime } from "@/lib/date";
 import { eventSubCategories } from "@/lib/culturalSubCategories";
 import { fileToBase64 } from "@/lib/file";
 import { mealName, mealNameLower, mealDeadlineLabel } from "@/lib/meal";
@@ -317,7 +317,7 @@ export default function EventDetailClient({ eventId }: { eventId: string }) {
     <div className="flex flex-col gap-6 px-5 pt-8">
       <PageHeader
         title={event.name}
-        subtitle={`${formatEventDate(event.date)} · ${formatEventTime(event.start_time)} · ${event.location}`}
+        subtitle={`${formatEventDates(event)} · ${formatEventTime(event.start_time)} · ${event.location}`}
         // An unlisted event isn't in the Events list; it's reached from the hub, so back goes there.
         backHref={isUnlisted(event) ? HUB_URL : "/events"}
         backLabel={isUnlisted(event) ? "← Namma Habba" : "← Events"}
@@ -374,7 +374,7 @@ export default function EventDetailClient({ eventId }: { eventId: string }) {
       )}
 
       {(event.category === "Flat Opt-in" || event.category === "Kids Stall") && (
-        <EventFeedback eventName={event.name} eventDate={event.date} />
+        <EventFeedback eventName={event.name} eventDate={eventLastDay(event)} />
       )}
 
       {isCultural && !canRegister && (

@@ -88,3 +88,48 @@ export function parseFestivalDateRange(dates: string): { iso: string; label: str
   }
   return days;
 }
+
+/** Every day an event runs on, as sorted "YYYY-MM-DD" (India time): its main
+ *  date plus any extra days in `more_dates` (comma-separated). An extra day
+ *  may come back from Sheets as a full timestamp, which is read the same
+ *  way as the main date. */
+export function eventDays(event: { date: string; more_dates?: string }): string[] {
+  const all = [event.date, ...String(event.more_dates ?? "").split(",")]
+    .map((d) => d.trim())
+    .filter((d) => d && !Number.isNaN(new Date(d).getTime()))
+    .map(toDateInputValue);
+  return [...new Set(all)].sort();
+}
+
+/** "14 Dec 2026", or for a multi-day event "14, 15 & 18 Dec 2026"
+ *  (or "30 Dec 2026 & 2 Jan 2027" across months). */
+export function formatEventDates(event: { date: string; more_dates?: string }): string {
+  const days = eventDays(event);
+  if (days.length <= 1) return formatEventDate(event.date);
+  const join = (parts: string[]) =>
+    parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} & ${parts[parts.length - 1]}`;
+  const sameMonth = days.every((d) => d.slice(0, 7) === days[0].slice(0, 7));
+  if (!sameMonth) return join(days.map((d) => formatEventDate(`${d}T12:00:00+05:30`)));
+  const monthYear = new Date(`${days[0]}T12:00:00+05:30`).toLocaleDateString("en-IN", {
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+  return `${join(days.map((d) => String(Number(d.slice(8)))))} ${monthYear}`;
+}
+
+/** For the Home "Upcoming" card: the next day the event runs ("Today",
+ *  "Tomorrow", "14 Dec"), plus how many days it runs when it's more than one. */
+export function formatEventWhenMulti(event: { date: string; more_dates?: string }): string {
+  const days = eventDays(event);
+  if (days.length <= 1) return formatEventWhen(event.date);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const next = days.find((d) => d >= today) ?? days[days.length - 1];
+  return `${formatEventWhen(`${next}T12:00:00+05:30`)} · ${days.length} days`;
+}
+
+/** The last day an event runs, as a date string, e.g. to decide it's over. */
+export function eventLastDay(event: { date: string; more_dates?: string }): string {
+  const days = eventDays(event);
+  return days.length > 1 ? `${days[days.length - 1]}T23:59:59+05:30` : event.date;
+}

@@ -4,7 +4,7 @@ import { isUnlisted } from "@/lib/events";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
-import { formatEventDate, formatEventTime } from "@/lib/date";
+import { formatEventDates, formatEventTime } from "@/lib/date";
 import StatusBadge from "@/components/StatusBadge";
 import LoadingIndicator from "@/components/LoadingIndicator";
 
@@ -43,7 +43,7 @@ export default function EventsPage() {
               <StatusBadge label={event.status} tone={STATUS_TONE[event.status]} />
             </div>
             <p className="text-sm text-muted">
-              {formatEventDate(event.date)} · {formatEventTime(event.start_time)} · {event.location}
+              {formatEventDates(event)} · {formatEventTime(event.start_time)} · {event.location}
             </p>
           </Link>
         ))}
