@@ -105,6 +105,26 @@ function usesCdnCache(action: string, params: Params): boolean {
   return !window.location.pathname.startsWith("/volunteer");
 }
 
+/** Apps Script can hang (cold start, quota, a broken deploy). Without a
+ *  limit the screen would sit on "Checking sign-in…" forever, so give up
+ *  after a while and show a message the person can act on. */
+const REQUEST_TIMEOUT_MS = 30_000;
+
+async function fetchWithTimeout(input: string, init: RequestInit = {}): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (e) {
+    if (controller.signal.aborted) {
+      throw new ApiClientError("The server is taking too long to answer. Please refresh and try again.", 504);
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function apiGet<T>(action: string, params: Params = {}): Promise<T> {
   if (usesCdnCache(action, params)) {
     const cachedKey = `/api/public?action=${encodeURIComponent(action)}`;
@@ -132,7 +152,7 @@ async function apiGet<T>(action: string, params: Params = {}): Promise<T> {
 
   const promise = (async () => {
     try {
-      const res = await fetch(key);
+      const res = await fetchWithTimeout(key);
       return await parseJsonResponse<T>(res);
     } finally {
       inFlightGets.delete(key);
@@ -145,7 +165,7 @@ async function apiGet<T>(action: string, params: Params = {}): Promise<T> {
 async function apiPost<T>(action: string, body: Params = {}): Promise<T> {
   const url = new URL(apiUrl());
   url.searchParams.set("action", action);
-  const res = await fetch(url.toString(), {
+  const res = await fetchWithTimeout(url.toString(), {
     method: "POST",
     // text/plain avoids a CORS preflight (OPTIONS), which Apps Script Web
     // Apps don't handle. The body is still JSON — the backend parses it
