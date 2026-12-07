@@ -43,6 +43,7 @@ const ROUTES = {
   "events.register": { module: "events", handler: (p) => registerForEvent(p) },
   "events.rsvp": { module: "events", handler: (p) => rsvpEvent(p.eventId, p.response) },
   "events.flat.set": { module: "events", handler: (p) => setFlatParticipation(p) },
+  "volunteer.events.flat.kids": { auth: true, module: "events", handler: (p, v) => listFlatKids(v, p.eventId) },
   "events.flat.list": { module: "events", handler: (p) => listFlatParticipation(p.eventId) },
   "events.registrations.updateSong": { module: "events", handler: (p) => updateRegistrationSong(p) },
   "registrations.paymentRef": { module: "events", handler: (p) => addRegistrationPaymentRef(p) },

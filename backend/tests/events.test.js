@@ -91,3 +91,59 @@ test("event look fields: valid kept, invalid dropped, absent leaves the look alo
   assert.equal(bad.look_decor, "");
   assert.equal("look_primary" in ctx.extraEventFields_({ date: "2026-11-14" }), false);
 });
+
+test("flat opt-in: children list is validated and cleaned", () => {
+  const ctx = loadBackend();
+  const ok = ctx.cleanChildren_([{ name: " Aarav ", age: "7", gender: "Boy" }]);
+  assert.equal(ok[0].name, "Aarav");
+  assert.equal(ok[0].age, 7);
+  assert.throws(() => ctx.cleanChildren_([{ name: "", age: 5, gender: "Girl" }]), /enter a name/);
+  assert.throws(() => ctx.cleanChildren_([{ name: "A", age: "x", gender: "Girl" }]), /age/);
+  assert.throws(() => ctx.cleanChildren_([{ name: "A", age: 5, gender: "Robot" }]), /Boy, Girl or Other/);
+  assert.throws(() => ctx.cleanChildren_(new Array(21).fill({ name: "A", age: 5, gender: "Boy" })), /up to 20/);
+});
+
+function flatBackend(event) {
+  const rows = [];
+  const ctx = loadBackend();
+  Object.assign(ctx, {
+    requireFestivalActive: () => {},
+    getEvent: () => event,
+    validateBlock: () => {},
+    withLock: (f) => f(),
+    getFlatParticipationSheet: () => ({}),
+    ensureColumn: () => {},
+    rowsToObjects: () => rows,
+    // Sheets drops a leading apostrophe (it only forces text), so the mock does too
+    appendObject: (_s, o) => rows.push(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" ? v.replace(/^'/, "") : v]))),
+    updateRowFields: (_s, i, f) => Object.assign(rows[i - 2], f),
+    requirePermission: () => {},
+  });
+  return { ctx, rows };
+}
+const FLAT_EVENT = { event_id: "E9", status: "OPEN", category: "Flat Opt-in", optin_kid_details: "TRUE" };
+
+test("flat opt-in with kid details stores the children, counts them, and needs a mobile", () => {
+  const { ctx, rows } = flatBackend(FLAT_EVENT);
+  const kids = [{ name: "Aarav", age: 7, gender: "Boy" }, { name: "Mia", age: 4, gender: "Girl" }];
+  assert.throws(() => ctx.setFlatParticipation({ eventId: "E9", block: "A", flatNumber: "101", participating: true, children: kids }), /mobile/);
+  const r = ctx.setFlatParticipation({ eventId: "E9", block: "A", flatNumber: "101", participating: true, children: kids, mobile: "9876543210" });
+  assert.equal(r.kids, 2);
+  assert.equal(JSON.parse(rows[0].children).length, 2);
+  // answering again replaces the list
+  ctx.setFlatParticipation({ eventId: "E9", block: "A", flatNumber: "101", participating: true, children: kids.slice(0, 1), mobile: "9876543210" });
+  assert.equal(rows.length, 1);
+  assert.equal(JSON.parse(rows[0].children).length, 1);
+});
+
+test("an event without kid details keeps the plain count", () => {
+  const { ctx, rows } = flatBackend({ ...FLAT_EVENT, optin_kid_details: "" });
+  const r = ctx.setFlatParticipation({ eventId: "E9", block: "A", flatNumber: "101", participating: true, kids: 3, children: [{ name: "x" }] });
+  assert.equal(r.kids, 3);
+  assert.equal(rows[0].children, undefined);
+});
+
+test("the kids list route is for signed-in organisers only", () => {
+  const route = loadBackend().read("ROUTES")["volunteer.events.flat.kids"];
+  assert.equal(route.auth, true);
+});
