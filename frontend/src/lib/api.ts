@@ -40,6 +40,8 @@ import type {
   VolunteerDashboard,
   VolunteerRegistration,
   VolunteerRoster,
+  FlatChild,
+  FlatKidsRow,
 } from "./types";
 
 export class ApiClientError extends Error {
@@ -206,7 +208,16 @@ export const api = {
         song,
         songMimeType,
       }),
-    flatSet: (payload: { eventId: string; block: string; flatNumber: string; participating: boolean; kids: number }) =>
+    flatSet: (payload: {
+      eventId: string;
+      block: string;
+      flatNumber: string;
+      participating: boolean;
+      kids: number;
+      /** Only for events that ask for each child's details. */
+      children?: FlatChild[];
+      mobile?: string;
+    }) =>
       apiPost<{ eventId: string; block: string; flatNumber: string; participating: boolean; kids: number }>(
         "events.flat.set",
         payload
@@ -405,6 +416,7 @@ export const api = {
         whatsappIntro?: string;
         optinQuestion?: string;
         optinKidsQuestion?: string;
+        optinKidDetails?: boolean;
         optinTips?: string;
         unlisted?: boolean;
         lookPrimary?: string;
@@ -436,6 +448,7 @@ export const api = {
         whatsappIntro?: string;
         optinQuestion?: string;
         optinKidsQuestion?: string;
+        optinKidDetails?: boolean;
         optinTips?: string;
         unlisted?: boolean;
         lookPrimary?: string;
@@ -454,6 +467,8 @@ export const api = {
       apiGet<EventRegistration[]>("volunteer.events.registrations", { idToken, eventId }),
     pendingRegistrations: (idToken: string) =>
       apiGet<EventRegistration[]>("volunteer.events.registrations.pending", { idToken }),
+    flatKids: (idToken: string, eventId: string) =>
+      apiGet<FlatKidsRow[]>("volunteer.events.flat.kids", { idToken, eventId }),
     allRegistrations: (idToken: string) =>
       apiGet<EventRegistration[]>("volunteer.events.registrations.all", { idToken }),
     approveRegistration: (idToken: string, registrationId: string) =>

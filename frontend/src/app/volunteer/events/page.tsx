@@ -72,6 +72,7 @@ type EventFormValues = {
   whatsappIntro: string;
   optinQuestion: string;
   optinKidsQuestion: string;
+  optinKidDetails: boolean;
   optinTips: string;
   unlisted: boolean;
   lookPrimary: string;
@@ -173,6 +174,7 @@ function EventForm({
       whatsappIntro: String(form.get("whatsappIntro") || ""),
       optinQuestion: String(form.get("optinQuestion") || ""),
       optinKidsQuestion: String(form.get("optinKidsQuestion") || ""),
+      optinKidDetails: form.get("optinKidDetails") === "on",
       optinTips: String(form.get("optinTips") || ""),
       unlisted: form.get("unlisted") === "on",
       lookPrimary,
@@ -310,6 +312,18 @@ function EventForm({
             placeholder='Kids question (optional), e.g. "Kids joining the carol singers". Blank: not asked'
             className="w-full rounded-lg border border-border px-3 py-2.5 text-sm"
           />
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="optinKidDetails"
+              defaultChecked={String(event?.optin_kid_details).toUpperCase() === "TRUE"}
+              className="mt-0.5"
+            />
+            <span>
+              Ask for each child&apos;s name, age and gender (and a contact number) instead of just a count. Needs the
+              kids question above.
+            </span>
+          </label>
           <textarea
             name="optinTips"
             defaultValue={event?.optin_tips}
@@ -490,6 +504,7 @@ export default function VolunteerEventsPage() {
         whatsappIntro: values.whatsappIntro,
         optinQuestion: values.optinQuestion,
         optinKidsQuestion: values.optinKidsQuestion,
+        optinKidDetails: values.optinKidDetails,
         optinTips: values.optinTips,
         unlisted: values.unlisted,
         lookPrimary: values.lookPrimary,
@@ -603,6 +618,14 @@ export default function VolunteerEventsPage() {
                   className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-maroon"
                 >
                   Stall list
+                </Link>
+              )}
+              {event.category === "Flat Opt-in" && String(event.optin_kid_details).toUpperCase() === "TRUE" && (
+                <Link
+                  href={`/volunteer/events/kids?event=${encodeURIComponent(event.event_id)}`}
+                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-maroon"
+                >
+                  Kids list
                 </Link>
               )}
               {canCreate && (

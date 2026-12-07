@@ -98,6 +98,8 @@ export type EventRecord = {
   /** Flat Opt-in only: the organiser's own wording. Blank means neutral defaults (flatOptInCopy.ts). */
   optin_question?: string;
   optin_kids_question?: string;
+  /** "TRUE" when each child's name, age and gender is asked instead of a count. */
+  optin_kid_details?: string | boolean;
   /** One tip per line, printed on the route sheet. */
   optin_tips?: string;
   /** "TRUE"/true when the event is hidden from lists and reachable only by its direct link. */
@@ -497,3 +499,9 @@ export type CommunityDinnerRegistration = {
   created_at: string;
   updated_at: string;
 };
+
+/** A child listed by a flat for a Flat Opt-in event that asks for details. */
+export type FlatChild = { name: string; age: number; gender: "Boy" | "Girl" | "Other" };
+
+/** One flat's children and contact number, for organisers only. */
+export type FlatKidsRow = { block: string; flat_number: string; mobile: string; children: FlatChild[] };

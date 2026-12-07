@@ -80,7 +80,7 @@ const LOOK_COLUMNS = [
   "banner_line",
   "feedback_chips",
 ];
-const EXTRA_EVENT_COLUMNS = ["optin_question", "optin_kids_question", "optin_tips", "more_dates"].concat(LOOK_COLUMNS);
+const EXTRA_EVENT_COLUMNS = ["optin_question", "optin_kids_question", "optin_kid_details", "optin_tips", "more_dates"].concat(LOOK_COLUMNS);
 const LOOK_DECORS = ["balloons", "pumpkin"];
 
 /** An event's own look: link-card colours, decoration and picture, the banner
@@ -117,6 +117,7 @@ function extraEventFields_(payload) {
     {
       optin_question: String(payload.optinQuestion || "").trim(),
       optin_kids_question: String(payload.optinKidsQuestion || "").trim(),
+      optin_kid_details: payload.optinKidDetails === true || String(payload.optinKidDetails).toLowerCase() === "true" ? "TRUE" : "",
       optin_tips: String(payload.optinTips || "").trim(),
       more_dates: moreDates_(payload.moreDates, payload.date),
     },
@@ -324,7 +325,26 @@ function requireFlatOptInEvent(eventId) {
   return event;
 }
 
-function setFlatParticipation({ eventId, block, flatNumber, participating, kids }) {
+const CHILD_GENDERS = ["Boy", "Girl", "Other"];
+
+/** The children a flat lists for an event that asks for each child's details.
+ *  Every child needs a name, an age from 0 to 99 and a gender from the list;
+ *  anything else is refused so the organiser's list stays clean. */
+function cleanChildren_(children) {
+  if (!Array.isArray(children)) throw new ApiError("Children must be a list", 400);
+  if (children.length > 20) throw new ApiError("You can add up to 20 children", 400);
+  return children.map((c, i) => {
+    const name = String((c && c.name) || "").trim().slice(0, 60);
+    const age = Number(c && c.age);
+    const gender = String((c && c.gender) || "").trim();
+    if (!name) throw new ApiError("Child " + (i + 1) + ": please enter a name", 400);
+    if (!Number.isInteger(age) || age < 0 || age > 99) throw new ApiError("Child " + (i + 1) + ": age must be a whole number", 400);
+    if (CHILD_GENDERS.indexOf(gender) === -1) throw new ApiError("Child " + (i + 1) + ": choose Boy, Girl or Other", 400);
+    return { name: name, age: age, gender: gender };
+  });
+}
+
+function setFlatParticipation({ eventId, block, flatNumber, participating, kids, children, mobile }) {
   requireFestivalActive();
   requireFields({ eventId, block, flatNumber }, ["eventId", "block", "flatNumber"]);
   const event = requireFlatOptInEvent(eventId);
@@ -336,7 +356,16 @@ function setFlatParticipation({ eventId, block, flatNumber, participating, kids 
   // How many children from this flat will go trick-or-treating — separate
   // from whether the flat opens its door, so a flat can send kids out
   // without welcoming visitors, or the other way round.
-  const kidsNum = kids === undefined || kids === "" || kids === null ? 0 : Number(kids);
+  // An event that asks for each child's details sends a list instead of a
+  // count; the count is then the length of the list, and a contact number is
+  // needed so the organisers can reach the flat.
+  const detailed = children !== undefined && String(event.optin_kid_details).toUpperCase() === "TRUE";
+  const kidList = detailed ? cleanChildren_(children) : null;
+  const contact = String(mobile || "").trim();
+  if (kidList && kidList.length > 0 && !/^[6-9]\d{9}$/.test(contact)) {
+    throw new ApiError("Please enter a 10-digit mobile number", 400);
+  }
+  const kidsNum = kidList ? kidList.length : kids === undefined || kids === "" || kids === null ? 0 : Number(kids);
   if (!Number.isInteger(kidsNum) || kidsNum < 0 || kidsNum > 20) {
     throw new ApiError("Number of kids must be a whole number from 0 to 20", 400);
   }
@@ -344,6 +373,8 @@ function setFlatParticipation({ eventId, block, flatNumber, participating, kids 
   return withLock(() => {
     const sheet = getFlatParticipationSheet();
     ensureColumn(sheet, "kids");
+    ensureColumn(sheet, "children");
+    ensureColumn(sheet, "mobile");
     const rows = rowsToObjects(sheet);
     const index = rows.findIndex(
       (r) =>
@@ -352,6 +383,10 @@ function setFlatParticipation({ eventId, block, flatNumber, participating, kids 
         String(r.flat_number).padStart(3, "0") === flat
     );
     const fields = { participating: yes ? "TRUE" : "FALSE", kids: kidsNum, updated_at: new Date() };
+    if (kidList) {
+      fields.children = JSON.stringify(kidList);
+      fields.mobile = kidList.length > 0 ? "'" + contact : "";
+    }
     if (index === -1) {
       appendObject(sheet, Object.assign({ event_id: eventId, block: String(block).toUpperCase(), flat_number: "'" + flat }, fields));
     } else {
@@ -359,6 +394,35 @@ function setFlatParticipation({ eventId, block, flatNumber, participating, kids 
     }
     return { eventId, block: String(block).toUpperCase(), flatNumber: flat, participating: yes, kids: kidsNum };
   });
+}
+
+/** For organisers: every child listed for a Flat Opt-in event, by flat, with
+ *  the flat's contact number. Never exposed to residents. */
+function listFlatKids(volunteer, eventId) {
+  requirePermission(volunteer, "Events");
+  requireFields({ eventId }, ["eventId"]);
+  requireFlatOptInEvent(eventId);
+  const sheet = getFlatParticipationSheet();
+  ensureColumn(sheet, "children");
+  ensureColumn(sheet, "mobile");
+  return rowsToObjects(sheet)
+    .filter((r) => String(r.event_id) === String(eventId) && r.children)
+    .map((r) => {
+      let kids = [];
+      try {
+        kids = JSON.parse(String(r.children));
+      } catch (err) {
+        kids = [];
+      }
+      return {
+        block: String(r.block).toUpperCase(),
+        flat_number: String(r.flat_number).replace(/^'/, "").padStart(3, "0"),
+        mobile: String(r.mobile || "").replace(/^'/, ""),
+        children: kids,
+      };
+    })
+    .filter((r) => r.children.length > 0)
+    .sort((a, b) => (a.block === b.block ? a.flat_number.localeCompare(b.flat_number) : a.block.localeCompare(b.block)));
 }
 
 /** The flats that said yes (block, flat), sorted, how many said no, and the

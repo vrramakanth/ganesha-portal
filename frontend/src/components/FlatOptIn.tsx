@@ -7,8 +7,12 @@ import { useAsync } from "@/lib/useAsync";
 import { useResidentProfile } from "@/lib/useResidentProfile";
 import BlockSelect from "@/components/BlockSelect";
 import FlatInput from "@/components/FlatInput";
+import MobileInput from "@/components/MobileInput";
 import { flatOptInCopy } from "@/lib/flatOptInCopy";
-import type { EventRecord } from "@/lib/types";
+import type { EventRecord, FlatChild } from "@/lib/types";
+
+type ChildDraft = { name: string; age: string; gender: string };
+const EMPTY_CHILD: ChildDraft = { name: "", age: "", gender: "" };
 
 /** "Is your flat taking part?" for a Flat Opt-in event (e.g. Trick or Treat,
  *  door-to-door carols), in the organiser's own wording for the event (see flatOptInCopy):
@@ -27,6 +31,14 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
   const flat = typedFlat ?? (loaded ? profile.flatNumber : "");
   const [welcoming, setWelcoming] = useState<boolean | null>(null);
   const [kids, setKids] = useState("");
+  // Events that ask for each child's details list them one by one instead of
+  // taking a count.
+  const detailed = String(event.optin_kid_details).toUpperCase() === "TRUE";
+  const [children, setChildren] = useState<ChildDraft[]>([]);
+  const [mobile, setMobile] = useState("");
+  function updateChild(i: number, patch: Partial<ChildDraft>) {
+    setChildren((list) => list.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  }
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ participating: boolean; kids: number; label: string } | null>(null);
@@ -43,7 +55,8 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
         block,
         flatNumber: flat,
         participating: welcoming,
-        kids: kidsSupported ? Number(kids) || 0 : 0,
+        kids: detailedMode ? children.length : kidsSupported ? Number(kids) || 0 : 0,
+        ...(detailedMode ? { children: children.map((c) => ({ name: c.name.trim(), age: Number(c.age), gender: c.gender as FlatChild["gender"] })), mobile } : {}),
       });
       setSaved({ participating: result.participating, kids: result.kids ?? 0, label: `${result.block}-${result.flatNumber}` });
       saveProfile({ ...profile, block, flatNumber: flat });
@@ -60,9 +73,13 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
   // instead of a box whose answer would be thrown away.
   // ...and only when the organiser asked a kids question for this event.
   const kidsSupported = data?.kidsTotal !== undefined && copy.kidsLabel !== null;
+  // Details are only asked when the backend can store them (it reports a kids total).
+  const detailedMode = detailed && kidsSupported;
+  const childrenOk = children.every((c) => c.name.trim() && /^\d{1,2}$/.test(c.age) && c.gender);
+  const mobileOk = children.length === 0 || /^[6-9]\d{9}$/.test(mobile);
   const byBlock = new Map<string, string[]>();
   (data?.participating ?? []).forEach((f) => byBlock.set(f.block, [...(byBlock.get(f.block) ?? []), f.flat_number]));
-  const ready = /^[A-Z]$/.test(block) && /^\d{3}$/.test(flat) && welcoming !== null;
+  const ready = /^[A-Z]$/.test(block) && /^\d{3}$/.test(flat) && welcoming !== null && (!detailedMode || (childrenOk && mobileOk));
 
   return (
     <div className="space-y-4">
@@ -113,7 +130,71 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
                 </div>
               </div>
 
-              {kidsSupported && (
+              {detailedMode && (
+                <div className="space-y-3">
+                  <label className="text-sm font-semibold">{copy.kidsLabel}</label>
+                  {children.map((child, i) => (
+                    <div key={i} className="space-y-2 rounded-lg border border-border p-3">
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Child {i + 1}</p>
+                        <button
+                          type="button"
+                          onClick={() => setChildren((list) => list.filter((_, j) => j !== i))}
+                          className="text-xs font-semibold text-red-600"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                      <input
+                        value={child.name}
+                        onChange={(e) => updateChild(i, { name: e.target.value })}
+                        placeholder="Name"
+                        maxLength={60}
+                        className="w-full rounded-lg border border-border bg-card px-3 py-3 text-sm"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          value={child.age}
+                          onChange={(e) => updateChild(i, { age: e.target.value.replace(/\D/g, "").slice(0, 2) })}
+                          inputMode="numeric"
+                          placeholder="Age"
+                          className="w-full rounded-lg border border-border bg-card px-3 py-3 text-sm"
+                        />
+                        <select
+                          value={child.gender}
+                          onChange={(e) => updateChild(i, { gender: e.target.value })}
+                          className="w-full rounded-lg border border-border bg-card px-3 py-3 text-sm"
+                        >
+                          <option value="" disabled>
+                            Gender
+                          </option>
+                          <option>Boy</option>
+                          <option>Girl</option>
+                          <option>Other</option>
+                        </select>
+                      </div>
+                    </div>
+                  ))}
+                  {children.length < 20 && (
+                    <button
+                      type="button"
+                      onClick={() => setChildren((list) => [...list, { ...EMPTY_CHILD }])}
+                      className="w-full rounded-xl border border-dashed border-border py-3 text-center text-sm font-semibold text-maroon"
+                    >
+                      + Add a child
+                    </button>
+                  )}
+                  {children.length > 0 && (
+                    <div className="space-y-1">
+                      <label className="text-sm font-medium">Contact mobile number</label>
+                      <MobileInput value={mobile} onChange={setMobile} />
+                      <p className="text-xs text-muted">Only the organisers see the children&apos;s details.</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {kidsSupported && !detailedMode && (
               <div className="space-y-1">
                 <label className="text-sm font-semibold">{copy.kidsLabel}</label>
                 <input
