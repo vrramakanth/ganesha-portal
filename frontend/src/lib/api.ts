@@ -117,9 +117,9 @@ function usesCdnCache(action: string, params: Params): boolean {
  *  after a while and show a message the person can act on. */
 const REQUEST_TIMEOUT_MS = 30_000;
 
-async function fetchWithTimeout(input: string, init: RequestInit = {}): Promise<Response> {
+async function fetchWithTimeout(input: string, init: RequestInit = {}, timeoutMs = REQUEST_TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(input, { ...init, signal: controller.signal });
   } catch (e) {
@@ -172,18 +172,36 @@ async function apiGet<T>(action: string, params: Params = {}): Promise<T> {
   return promise;
 }
 
-async function apiPost<T>(action: string, body: Params = {}): Promise<T> {
+/** `retries` re-sends the request after a timeout. Only for saves that are safe
+ *  to repeat (the same answer replaces itself), never for ones that add a row
+ *  each time. `timeoutMs` gives a slow save longer than the default. */
+async function apiPost<T>(
+  action: string,
+  body: Params = {},
+  { timeoutMs = REQUEST_TIMEOUT_MS, retries = 0 }: { timeoutMs?: number; retries?: number } = {}
+): Promise<T> {
   const url = new URL(apiUrl());
   url.searchParams.set("action", action);
-  const res = await fetchWithTimeout(url.toString(), {
-    method: "POST",
-    // text/plain avoids a CORS preflight (OPTIONS), which Apps Script Web
-    // Apps don't handle. The body is still JSON — the backend parses it
-    // regardless of the declared content type.
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(body),
-  });
-  return parseJsonResponse<T>(res);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetchWithTimeout(
+        url.toString(),
+        {
+          method: "POST",
+          // text/plain avoids a CORS preflight (OPTIONS), which Apps Script Web
+          // Apps don't handle. The body is still JSON — the backend parses it
+          // regardless of the declared content type.
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(body),
+        },
+        timeoutMs
+      );
+      return await parseJsonResponse<T>(res);
+    } catch (e) {
+      const timedOut = e instanceof ApiClientError && e.status === 504;
+      if (!timedOut || attempt >= retries) throw e;
+    }
+  }
 }
 
 export const api = {
@@ -228,7 +246,10 @@ export const api = {
     }) =>
       apiPost<{ eventId: string; block: string; flatNumber: string; participating: boolean; kids: number }>(
         "events.flat.set",
-        payload
+        payload,
+        // Answering again for the same flat replaces the answer, so a slow
+        // save can safely be given longer and tried once more.
+        { timeoutMs: 60_000, retries: 1 }
       ),
     /** `fresh` skips the shared cache, so a flat that has just answered sees itself in the list. */
     flatList: (eventId: string, fresh = false) =>

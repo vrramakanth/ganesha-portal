@@ -390,7 +390,7 @@ function setFlatParticipation({ eventId, block, flatNumber, participating, kids,
     if (index === -1) {
       appendObject(sheet, Object.assign({ event_id: eventId, block: String(block).toUpperCase(), flat_number: "'" + flat }, fields));
     } else {
-      updateRowFields(sheet, index + 2, fields);
+      setRowFields_(sheet, index + 2, fields);
     }
     return { eventId, block: String(block).toUpperCase(), flatNumber: flat, participating: yes, kids: kidsNum };
   });

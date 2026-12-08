@@ -245,6 +245,14 @@ const ROUTES = {
   "volunteer.expenses.settle": { auth: true, module: "expenses", handler: (p, v) => settleSpender(v, p.spenderMobile) },
 };
 
+/** Names the slow requests in Apps Script's Executions log (the list there only
+ *  shows doGet or doPost), so "what is slow" can be read off it. Only requests
+ *  over 3 seconds are logged. */
+function logSlow_(action, started, outcome) {
+  const ms = Date.now() - started;
+  if (ms >= 3000) console.log(JSON.stringify({ slow: true, action: String(action), ms: ms, outcome: String(outcome).slice(0, 80) }));
+}
+
 function doGet(e) {
   return handleRequest(e, e.parameter || {});
 }
@@ -256,8 +264,9 @@ function doPost(e) {
 }
 
 function handleRequest(e, params) {
+  const started = Date.now();
+  const action = params.action;
   try {
-    const action = params.action;
     const route = ROUTES[action];
     if (!route) throw new ApiError(`Unknown action: ${action}`, 404);
 
@@ -269,8 +278,10 @@ function handleRequest(e, params) {
     }
 
     const data = route.handler(params, volunteer);
+    logSlow_(action, started, "ok");
     return jsonResponse({ ok: true, data });
   } catch (err) {
+    logSlow_(action, started, err.message);
     return jsonResponse({ ok: false, error: err.message, status: err.status || 500 });
   }
 }
