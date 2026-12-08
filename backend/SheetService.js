@@ -69,6 +69,11 @@ function sheetNameOf_(sheet) {
 
 /** `changedColumns` is the list of columns a write changed; omit it for a
  *  write that adds or removes a whole row. */
+function afterWrite_(sheet, changedColumns) {
+  invalidateDashboardCache_(sheet, changedColumns);
+  invalidateSheetRowsCache_(sheet);
+}
+
 function invalidateDashboardCache_(sheet, changedColumns) {
   if (sheet) {
     const inputs = dashboardInputs_();
@@ -102,6 +107,77 @@ function rowsToObjects(sheet) {
   });
 }
 
+/** Whole-sheet row lists that organisers open (every registration, every
+ *  payment) are expensive to read: tens of thousands of cells. They are kept in
+ *  the script cache and dropped by every write made through the helpers above,
+ *  so a list never trails something this app just did. A value in the cache can
+ *  only hold 100 KB, so the rows are stored in pieces. A change typed straight
+ *  into the Sheet by hand shows up within the TTL. */
+const SHEET_ROWS_CACHE_SECONDS = 120;
+
+/** While the cache warmer (Code.js, warmCaches) is running it refreshes the
+ *  shared caches every few minutes, so they can safely be kept longer: a
+ *  visitor then never meets an empty one. If the warmer stops, its marker
+ *  expires and every cache goes back to its own shorter time, so nothing can
+ *  stay stale for long. */
+const WARMER_ALIVE_KEY = "warmer_alive";
+const WARMED_CACHE_SECONDS = 900;
+function cacheTtl_(baseSeconds) {
+  try {
+    return CacheService.getScriptCache().get(WARMER_ALIVE_KEY) ? Math.max(baseSeconds, WARMED_CACHE_SECONDS) : baseSeconds;
+  } catch (e) {
+    return baseSeconds;
+  }
+}
+const CACHE_PIECE_CHARS = 90000;
+function cachedRowSheets_() {
+  return [SHEETS.EVENT_REGISTRATIONS, SHEETS.TRANSACTIONS];
+}
+function sheetRowsKey_(name) {
+  return "rows_" + String(name).replace(/\W+/g, "_");
+}
+
+function invalidateSheetRowsCache_(sheet) {
+  if (!sheet) return;
+  const name = sheetNameOf_(sheet);
+  if (cachedRowSheets_().indexOf(name) === -1) return;
+  CacheService.getScriptCache().remove(sheetRowsKey_(name)); // the pieces expire on their own
+}
+
+/** `readRows` is only called when the cache has nothing: a cached list does not
+ *  even open the spreadsheet. */
+function cachedSheetRows_(name, readRows) {
+  const cache = CacheService.getScriptCache();
+  const key = sheetRowsKey_(name);
+  const meta = cache.get(key); // "<token>:<number of pieces>"
+  if (meta) {
+    const [token, count] = meta.split(":");
+    const keys = [];
+    for (let i = 0; i < Number(count); i++) keys.push(`${key}_${token}_${i}`);
+    const pieces = cache.getAll(keys);
+    if (keys.every((k) => typeof pieces[k] === "string")) {
+      try {
+        return JSON.parse(keys.map((k) => pieces[k]).join(""));
+      } catch (e) {
+        // fall through and read the sheet
+      }
+    }
+  }
+  const rows = readRows();
+  try {
+    const text = JSON.stringify(rows);
+    const token = Utilities.getUuid().slice(0, 8);
+    const stored = {};
+    let count = 0;
+    for (let at = 0; at < text.length; at += CACHE_PIECE_CHARS) stored[`${key}_${token}_${count++}`] = text.slice(at, at + CACHE_PIECE_CHARS);
+    cache.putAll(stored, SHEET_ROWS_CACHE_SECONDS);
+    cache.put(key, `${token}:${count}`, SHEET_ROWS_CACHE_SECONDS); // last, so a reader never sees half a list
+  } catch (e) {
+    // a failed cache write must never fail the request
+  }
+  return rows;
+}
+
 /** Like rowsToObjects, but reads only the named columns, one read each. A wide
  *  sheet read whole (Transactions has 22 columns) costs far more than the two or
  *  three columns a total actually needs. A column the sheet doesn't have comes
@@ -128,7 +204,7 @@ function appendObject(sheet, obj) {
   const headers = getHeaders(sheet);
   const row = headers.map((h) => (obj[h] !== undefined ? obj[h] : ""));
   sheet.appendRow(row);
-  invalidateDashboardCache_(sheet);
+  afterWrite_(sheet);
   return obj;
 }
 
@@ -174,7 +250,7 @@ function updateRowFields(sheet, rowIndex, fields) {
     if (col === -1) throw new ApiError(`Unknown column: ${key}`, 500);
     sheet.getRange(rowIndex, col + 1).setValue(fields[key]);
   });
-  invalidateDashboardCache_(sheet, Object.keys(fields));
+  afterWrite_(sheet, Object.keys(fields));
 }
 
 /** Same result as updateRowFields for a row that holds only plain values (no
@@ -191,7 +267,7 @@ function setRowFields_(sheet, rowIndex, fields) {
     values[col] = fields[key];
   });
   range.setValues([values]);
-  invalidateDashboardCache_(sheet, Object.keys(fields));
+  afterWrite_(sheet, Object.keys(fields));
 }
 
 /** Runs fn holding the script-wide lock — use around read-modify-write
@@ -199,7 +275,7 @@ function setRowFields_(sheet, rowIndex, fields) {
  *  across concurrent requests. */
 function withLock(fn) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(20000);
   try {
     return fn();
   } finally {

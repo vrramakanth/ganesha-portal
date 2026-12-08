@@ -21,11 +21,20 @@ function getVolunteerDashboard(volunteer) {
 
   const result = computeVolunteerDashboard_(hasFinance);
   try {
-    cache.put(cacheKey, JSON.stringify(result), DASHBOARD_CACHE_SECONDS);
+    cache.put(cacheKey, JSON.stringify(result), cacheTtl_(DASHBOARD_CACHE_SECONDS));
   } catch (e) {
     // A failed cache write must never fail the request.
   }
   return result;
+}
+
+/** Builds and stores both versions of the dashboard (with and without the
+ *  Finance figures), for the cache warmer. */
+function warmDashboardCache_() {
+  const cache = CacheService.getScriptCache();
+  [true, false].forEach((hasFinance) => {
+    cache.put(`dashboard_v1_${hasFinance ? 1 : 0}`, JSON.stringify(computeVolunteerDashboard_(hasFinance)), cacheTtl_(DASHBOARD_CACHE_SECONDS));
+  });
 }
 
 function computeVolunteerDashboard_(hasFinance) {

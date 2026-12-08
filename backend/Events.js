@@ -50,7 +50,7 @@ function getEventRows_() {
     if (dateDiff !== 0) return dateDiff;
     return new Date(a.start_time).getTime() - new Date(b.start_time).getTime();
   });
-  cache.put(EVENTS_CACHE_KEY, JSON.stringify(rows), EVENTS_CACHE_SECONDS);
+  cache.put(EVENTS_CACHE_KEY, JSON.stringify(rows), cacheTtl_(EVENTS_CACHE_SECONDS));
   return rows;
 }
 
@@ -277,12 +277,20 @@ function updateEventStatus(volunteer, eventId, status) {
  *  still exists for events that actually need structured signup. Not
  *  audited, same reasoning as not collecting identity: there's no "who"
  *  to log against. */
-function rsvpEvent(eventId, response) {
+function rsvpEvent(eventId, response, requestId) {
   requireFestivalActive();
   if (response !== "YES" && response !== "NO") {
     throw new ApiError(`Invalid RSVP response: ${response}`, 400);
   }
+  const rid = cleanRequestId_(requestId);
   return withLock(() => {
+    // A phone that sends the same tap again (after a timeout) must not count
+    // twice: remember each tap's answer for a few hours.
+    const cache = CacheService.getScriptCache();
+    const seenKey = rid ? `rsvp_once_${rid}` : null;
+    const seen = seenKey ? cache.get(seenKey) : null;
+    if (seen) return JSON.parse(seen);
+
     const sheet = getSheet(SHEETS.EVENTS);
     ensureColumn(sheet, "rsvp_yes");
     ensureColumn(sheet, "rsvp_no");
@@ -293,12 +301,27 @@ function rsvpEvent(eventId, response) {
     const updated = (Number(before[field]) || 0) + 1;
     updateRowFields(sheet, rowIndex, { [field]: updated });
     invalidateEventsCache();
-    return {
+    const result = {
       eventId,
       rsvpYes: Number(field === "rsvp_yes" ? updated : before.rsvp_yes) || 0,
       rsvpNo: Number(field === "rsvp_no" ? updated : before.rsvp_no) || 0,
     };
+    if (seenKey) {
+      try {
+        cache.put(seenKey, JSON.stringify(result), 21600);
+      } catch (e) {
+        // best effort
+      }
+    }
+    return result;
   });
+}
+
+/** A client-made id for one sign-up attempt, so sending it again can be
+ *  recognised. Anything else (missing, odd) means "no id": behave as before. */
+function cleanRequestId_(requestId) {
+  const id = String(requestId || "").trim();
+  return /^[A-Za-z0-9-]{8,64}$/.test(id) ? id : "";
 }
 
 /** "Is your flat taking part?" — for an event of category "Flat Opt-in"
@@ -475,7 +498,8 @@ function saveSongFile(base64Audio, mimeType, fileName) {
 /** A rejected nomination frees its slot back up, same as a cancelled
  *  one — only PENDING_REVIEW and CONFIRMED hold capacity. */
 function countRegistrations(eventId) {
-  return rowsToObjects(getSheet(SHEETS.EVENT_REGISTRATIONS)).filter(
+  // Two columns, not the whole sheet.
+  return rowsToObjectsCols_(getSheet(SHEETS.EVENT_REGISTRATIONS), ["event_id", "status"]).filter(
     (r) => r.event_id === eventId && r.status !== "CANCELLED" && r.status !== "REJECTED"
   ).length;
 }
@@ -485,7 +509,7 @@ function countRegistrations(eventId) {
  *  mobile doubles as the identity key everywhere). `parentName`/
  *  `parentMobile` are kept separate and optional, for the children's-event
  *  form fields in spec §15 — they're display-only, not used for lookup. */
-function registerForEvent({ eventId, participantName, participantAge, block, flatNumber, mobile, parentName, parentMobile, subCategory, song, songMimeType, comments }) {
+function registerForEvent({ eventId, participantName, participantAge, block, flatNumber, mobile, parentName, parentMobile, subCategory, song, songMimeType, comments, requestId }) {
   requireFestivalActive();
   requireFields({ eventId, participantName, block, flatNumber, mobile }, [
     "eventId",
@@ -498,9 +522,6 @@ function registerForEvent({ eventId, participantName, participantAge, block, fla
   if (event.status !== "OPEN") throw new ApiError("Registration is not open for this event", 400);
   if (Number(event.fee || 0) > 0) {
     throw new ApiError("Paid event registration is not yet supported", 400);
-  }
-  if (event.capacity && countRegistrations(eventId) >= Number(event.capacity)) {
-    throw new ApiError("REGISTRATION_FULL", 409);
   }
   validateBlock(block);
 
@@ -517,7 +538,6 @@ function registerForEvent({ eventId, participantName, participantAge, block, fla
   }
 
   const resident = upsertResident({ name: participantName, mobile, block, flatNumber });
-
   const sheet = getSheet(SHEETS.EVENT_REGISTRATIONS);
   ensureColumn(sheet, "sub_category");
   ensureColumn(sheet, "song_url");
@@ -525,44 +545,80 @@ function registerForEvent({ eventId, participantName, participantAge, block, fla
   ensureColumn(sheet, "reviewed_by");
   ensureColumn(sheet, "reviewed_at");
   ensureColumn(sheet, "rejection_reason");
-  const registrationId = generateRegistrationId();
-  const songUrl = event.category === "Cultural" ? saveSongFile(song, songMimeType, `${registrationId}.mp3`) : "";
-  const registration = {
-    registration_id: registrationId,
-    event_id: eventId,
-    resident_id: resident.resident_id,
-    participant_name: participantName,
-    participant_age: participantAge || "",
-    block,
-    flat_number: flatNumber,
-    mobile,
-    parent_name: parentName || "",
-    parent_mobile: parentMobile || "",
-    // Cultural events validate and keep a performance type; Kids Stall events
-    // keep the stall type and the stall answers (kids, tables, chairs, power,
-    // fee and payment lines) that the sign-up form writes into the comments.
-    // Every other kind of event stores neither.
-    sub_category:
-      event.category === "Cultural"
-        ? normalizedSubCategory
-        : event.category === "Kids Stall"
-          ? String(subCategory || "").trim().slice(0, 60)
-          : "",
-    song_url: songUrl,
-    comments:
-      event.category === "Cultural"
-        ? comments || ""
-        : event.category === "Kids Stall"
-          ? String(comments || "").slice(0, 2000)
-          : "",
-    status: "PENDING_REVIEW",
-    reviewed_by: "",
-    reviewed_at: "",
-    rejection_reason: "",
-    check_in_at: "",
-    created_at: new Date(),
+  ensureColumn(sheet, "request_id");
+
+  // Sending the same sign-up again (a phone retrying after a timeout) hands
+  // back the first one instead of adding a second.
+  const rid = cleanRequestId_(requestId);
+  const earlier = () => {
+    const at = rid ? findRowIndexById(sheet, "request_id", rid) : -1;
+    return at === -1 ? null : getRowObject(sheet, at);
   };
-  appendObject(sheet, registration);
+  const already = earlier();
+  if (already) return already;
+
+  // The capacity check, the next id and the new row happen together under the
+  // lock. Done separately, two sign-ups at the same moment could be given the
+  // same id, or both squeeze into the last place.
+  const made = withLock(() => {
+    const again = earlier();
+    if (again) return { registration: again, duplicate: true };
+    if (event.capacity && countRegistrations(eventId) >= Number(event.capacity)) {
+      throw new ApiError("REGISTRATION_FULL", 409);
+    }
+    const registrationId = generateRegistrationId();
+    const registration = {
+      registration_id: registrationId,
+      event_id: eventId,
+      resident_id: resident.resident_id,
+      participant_name: participantName,
+      participant_age: participantAge || "",
+      block,
+      flat_number: flatNumber,
+      mobile,
+      parent_name: parentName || "",
+      parent_mobile: parentMobile || "",
+      // Cultural events validate and keep a performance type; Kids Stall events
+      // keep the stall type and the stall answers (kids, tables, chairs, power,
+      // fee and payment lines) that the sign-up form writes into the comments.
+      // Every other kind of event stores neither.
+      sub_category:
+        event.category === "Cultural"
+          ? normalizedSubCategory
+          : event.category === "Kids Stall"
+            ? String(subCategory || "").trim().slice(0, 60)
+            : "",
+      song_url: "",
+      comments:
+        event.category === "Cultural"
+          ? comments || ""
+          : event.category === "Kids Stall"
+            ? String(comments || "").slice(0, 2000)
+            : "",
+      status: "PENDING_REVIEW",
+      reviewed_by: "",
+      reviewed_at: "",
+      rejection_reason: "",
+      check_in_at: "",
+      created_at: new Date(),
+      request_id: rid,
+    };
+    appendObject(sheet, registration);
+    return { registration, duplicate: false };
+  });
+  if (made.duplicate) return made.registration;
+
+  // The song goes up to Drive after the lock is released: an upload takes
+  // seconds, and everyone else's sign-up would wait behind it.
+  const registration = made.registration;
+  if (event.category === "Cultural" && song) {
+    const songUrl = saveSongFile(song, songMimeType, `${registration.registration_id}.mp3`);
+    if (songUrl) {
+      const at = findRowIndexById(sheet, "registration_id", registration.registration_id);
+      if (at !== -1) updateRowFields(sheet, at, { song_url: songUrl });
+      registration.song_url = songUrl;
+    }
+  }
   return registration;
 }
 
@@ -601,12 +657,18 @@ function updateRegistrationSong({ registrationId, mobile, song, songMimeType }) 
  *  client claim" applies just as well to "I'm eligible for this event"
  *  as it does to payment). A volunteer's approve/reject is the only way
  *  out of PENDING_REVIEW; check-in below refuses anything else. */
+function readAllRegistrations_() {
+  return cachedSheetRows_(SHEETS.EVENT_REGISTRATIONS, () => {
+    const sheet = getSheet(SHEETS.EVENT_REGISTRATIONS);
+    ensureColumn(sheet, "song_url");
+    ensureColumn(sheet, "comments");
+    return rowsToObjects(sheet);
+  });
+}
+
 function listPendingRegistrations(volunteer) {
   requirePermission(volunteer, "Events");
-  const sheet = getSheet(SHEETS.EVENT_REGISTRATIONS);
-  ensureColumn(sheet, "song_url");
-  ensureColumn(sheet, "comments");
-  return rowsToObjects(sheet).filter((r) => r.status === "PENDING_REVIEW");
+  return readAllRegistrations_().filter((r) => r.status === "PENDING_REVIEW");
 }
 
 /** The full roster across every event, for organizer planning/headcounts
@@ -616,10 +678,7 @@ function listPendingRegistrations(volunteer) {
  *  frontend is what turns this into something quick to scan. */
 function listAllRegistrations(volunteer) {
   requirePermission(volunteer, "Events");
-  const sheet = getSheet(SHEETS.EVENT_REGISTRATIONS);
-  ensureColumn(sheet, "song_url");
-  ensureColumn(sheet, "comments");
-  return rowsToObjects(sheet);
+  return readAllRegistrations_();
 }
 
 function approveRegistration(volunteer, registrationId) {
@@ -792,10 +851,7 @@ function listRegistrationsByMobile(mobile) {
 
 function listRegistrationsForEvent(volunteer, eventId) {
   requirePermission(volunteer, "Events");
-  const sheet = getSheet(SHEETS.EVENT_REGISTRATIONS);
-  ensureColumn(sheet, "song_url");
-  ensureColumn(sheet, "comments");
-  return rowsToObjects(sheet).filter((r) => r.event_id === eventId);
+  return readAllRegistrations_().filter((r) => r.event_id === eventId);
 }
 
 /** Idempotent — scanning an already-checked-in registration reports

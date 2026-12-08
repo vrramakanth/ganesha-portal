@@ -85,10 +85,20 @@ function build({ seed, cacheWorks = true }) {
   };
   ctx.SpreadsheetApp = { openById: () => (stats.counts.openById++, ss), getActiveSpreadsheet: () => null };
   ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null, setProperty: (k, v) => (props[k] = v) }) };
+  // Like Google's: a value over 100 KB is refused, and each entry has a lifetime.
+  const LIMIT = 100 * 1024;
+  const ttls = new Map();
+  const put = (k, v, ttl) => {
+    if (String(v).length > LIMIT) throw new Error("Argument too large: value");
+    stats.counts.cache++;
+    if (cacheWorks) { cacheStore.set(k, String(v)); ttls.set(k, ttl); }
+  };
   ctx.CacheService = {
     getScriptCache: () => ({
       get: (k) => (stats.counts.cache++, cacheWorks ? cacheStore.get(k) ?? null : null),
-      put: (k, v) => (stats.counts.cache++, cacheWorks && cacheStore.set(k, v)),
+      getAll: (ks) => (stats.counts.cache++, Object.fromEntries(ks.filter((k) => cacheWorks && cacheStore.has(k)).map((k) => [k, cacheStore.get(k)]))),
+      put,
+      putAll: (obj, ttl) => { Object.values(obj).forEach((v) => { if (String(v).length > LIMIT) throw new Error("Argument too large: value"); }); stats.counts.cache++; if (cacheWorks) Object.entries(obj).forEach(([k, v]) => { cacheStore.set(k, String(v)); ttls.set(k, ttl); }); },
       remove: (k) => (stats.counts.cache++, cacheStore.delete(k)),
       removeAll: (ks) => (stats.counts.cache++, ks.forEach((k) => cacheStore.delete(k))),
     }),
@@ -126,7 +136,7 @@ function build({ seed, cacheWorks = true }) {
     const snapshot = { counts: { ...stats.counts }, cellsRead: stats.cellsRead };
     return { reply, calls: totalCalls(snapshot), estMs: cost(snapshot), ...snapshot };
   }
-  return { ctx, sheets, stats, measure, request, resetExecution };
+  return { ctx, sheets, stats, measure, request, resetExecution, cacheStore, ttls };
 }
 
 module.exports = { build, cost, totalCalls, COST_MS };

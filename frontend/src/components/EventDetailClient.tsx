@@ -11,7 +11,7 @@ import { isUnlisted } from "@/lib/events";
 import FlatOptIn from "@/components/FlatOptIn";
 import Link from "next/link";
 import LinkifiedText from "@/components/LinkifiedText";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiClientError } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
 import { useFestivalConfig } from "@/lib/FestivalConfigContext";
@@ -21,6 +21,8 @@ import { eventSubCategories } from "@/lib/culturalSubCategories";
 import { fileToBase64 } from "@/lib/file";
 import { mealName, mealNameLower, mealDeadlineLabel } from "@/lib/meal";
 import { trackEvent } from "@/lib/track";
+import { contentRequestId, newRequestId } from "@/lib/requestId";
+import { clearPending, isRetryable, loadPending, storePending } from "@/lib/pendingSave";
 import type { EventRecord, EventRegistration, FestivalInfo } from "@/lib/types";
 import BlockSelect from "@/components/BlockSelect";
 import FlatInput from "@/components/FlatInput";
@@ -51,12 +53,46 @@ function newPerformance(): Performance {
  *  localStorage so a returning visitor sees their own answer instead of
  *  the buttons again — best-effort only; a cleared/private browser just
  *  shows the buttons again, which is a fine fallback for a low-stakes tally. */
+type RsvpPayload = { response: "YES" | "NO"; requestId: string };
+
 function RsvpSection({ event }: { event: EventRecord }) {
   const storageKey = `gw_rsvp_${event.event_id}`;
   const [loaded, setLoaded] = useState(false);
   const [choice, setChoice] = useState<"YES" | "NO" | null>(null);
   const [submitting, setSubmitting] = useState<"YES" | "NO" | null>(null);
   const [rsvpError, setRsvpError] = useState<string | null>(null);
+  // A tap the server hasn't confirmed yet is kept on the phone and sent again
+  // (with the same id, so it can't count twice) until it lands.
+  const [pending, setPending] = useState<RsvpPayload | null>(null);
+  const [retries, setRetries] = useState(0);
+  const sending = useRef(false);
+
+  async function send(payload: RsvpPayload): Promise<void> {
+    if (sending.current) return;
+    sending.current = true;
+    try {
+      await api.events.rsvp(event.event_id, payload.response, payload.requestId);
+      clearPending("rsvp", event.event_id);
+      setPending(null);
+      setChoice(payload.response);
+      try {
+        window.localStorage.setItem(storageKey, payload.response);
+      } catch {
+        // best-effort only
+      }
+    } catch (err) {
+      const status = err instanceof ApiClientError ? err.status : null;
+      if (isRetryable(status)) {
+        setPending(payload);
+      } else {
+        clearPending("rsvp", event.event_id);
+        setPending(null);
+        setRsvpError(err instanceof ApiClientError ? err.message : "Could not save your response. Please try again.");
+      }
+    } finally {
+      sending.current = false;
+    }
+  }
 
   useEffect(() => {
     try {
@@ -65,23 +101,33 @@ function RsvpSection({ event }: { event: EventRecord }) {
     } catch {
       // localStorage can throw in private browsing — just show the buttons
     }
+    const left = loadPending<RsvpPayload>("rsvp", event.event_id);
+    if (left) {
+      setPending(left.payload);
+      void send(left.payload);
+    }
     setLoaded(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!pending || retries >= 12) return;
+    const timer = setTimeout(() => {
+      setRetries((n) => n + 1);
+      void send(pending);
+    }, 20_000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, retries]);
+
   async function respond(response: "YES" | "NO") {
     setRsvpError(null);
     setSubmitting(response);
+    const payload: RsvpPayload = { response, requestId: newRequestId() };
+    storePending("rsvp", event.event_id, payload);
+    setRetries(0);
     try {
-      await api.events.rsvp(event.event_id, response);
-      setChoice(response);
-      try {
-        window.localStorage.setItem(storageKey, response);
-      } catch {
-        // best-effort only
-      }
-    } catch (err) {
-      setRsvpError(err instanceof ApiClientError ? err.message : "Could not save your response. Please try again.");
+      await send(payload);
     } finally {
       setSubmitting(null);
     }
@@ -92,7 +138,25 @@ function RsvpSection({ event }: { event: EventRecord }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4 space-y-3">
       <p className="text-sm font-semibold">Are you coming?</p>
-      {choice ? (
+      {pending && !choice ? (
+        <div className="space-y-1 text-sm">
+          <p className="font-semibold text-amber-800">Your answer is saved on this phone.</p>
+          <p className="text-muted">
+            The server is slow right now, so it hasn&apos;t been counted yet. We&apos;ll keep sending it. Keep this page
+            open, or come back to it later.{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setRetries(0);
+                void send(pending);
+              }}
+              className="font-semibold text-maroon underline"
+            >
+              Try again now
+            </button>
+          </p>
+        </div>
+      ) : choice ? (
         <p className="text-sm text-muted">
           {choice === "YES" ? "✅ You said you're coming — see you there!" : "You said you can't make it this time."}{" "}
           <button type="button" onClick={() => setChoice(null)} className="font-semibold text-maroon underline">
@@ -262,6 +326,19 @@ export default function EventDetailClient({ eventId }: { eventId: string }) {
           song: isCultural ? performance.song?.base64 : undefined,
           songMimeType: isCultural ? performance.song?.mimeType : undefined,
           comments: isCultural ? performance.comments.trim() || undefined : undefined,
+          // The same details sent again (after a timeout) are recognised and
+          // not stored twice; changing anything makes a new sign-up.
+          requestId: contentRequestId({
+            eventId,
+            name: fields.participantName.trim(),
+            mobile: fields.mobile,
+            block: fields.block,
+            flat: fields.flatNumber,
+            subCategory: isCultural ? performance.subCategory : "",
+            comments: isCultural ? performance.comments.trim() : "",
+            age: participantAge,
+            song: isCultural ? performance.song?.name ?? "" : "",
+          }),
         });
         results.push({ performance, registration });
       } catch (err) {

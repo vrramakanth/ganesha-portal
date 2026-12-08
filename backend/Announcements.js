@@ -8,7 +8,7 @@ function getAnnouncementRows_() {
   const cached = cache.get(ANNOUNCEMENTS_CACHE_KEY);
   if (cached) return JSON.parse(cached);
   const rows = rowsToObjects(getSheet(SHEETS.ANNOUNCEMENTS));
-  cache.put(ANNOUNCEMENTS_CACHE_KEY, JSON.stringify(rows), ANNOUNCEMENTS_CACHE_SECONDS);
+  cache.put(ANNOUNCEMENTS_CACHE_KEY, JSON.stringify(rows), cacheTtl_(ANNOUNCEMENTS_CACHE_SECONDS));
   return rows;
 }
 

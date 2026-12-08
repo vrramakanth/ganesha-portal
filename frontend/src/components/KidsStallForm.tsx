@@ -1,5 +1,6 @@
 "use client";
 
+import { contentRequestId } from "@/lib/requestId";
 import { useFestivalConfig } from "@/lib/FestivalConfigContext";
 import { formatCurrency } from "@/lib/date";
 import StallPaymentStep from "@/components/StallPaymentStep";
@@ -125,6 +126,8 @@ export default function KidsStallForm({ eventId, open, description }: { eventId:
           fee: amountDue,
           paymentRef: "",
         }),
+        // Sent again after a timeout, the same sign-up is recognised, not stored twice.
+        requestId: contentRequestId({ eventId, child: childName.trim(), mobile, block, flat, age, stallType, idea, kids, tables, chairs }),
       });
       saveProfile({ name: parentName.trim() || profile.name, mobile, block, flatNumber: flat });
       setRegistered({ registrationId: registration.registration_id, amount: amountDue, tables: Number(tables) || 0, mobile });

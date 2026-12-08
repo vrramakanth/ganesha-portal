@@ -41,7 +41,7 @@ const ROUTES = {
   "donations.get": { module: "donations", handler: (p) => getDonation(p.transactionId) },
   "donations.mine": { module: "donations", handler: (p) => listDonationsByMobile(p.mobile) },
   "events.register": { module: "events", handler: (p) => registerForEvent(p) },
-  "events.rsvp": { module: "events", handler: (p) => rsvpEvent(p.eventId, p.response) },
+  "events.rsvp": { module: "events", handler: (p) => rsvpEvent(p.eventId, p.response, p.requestId) },
   "events.flat.set": { module: "events", handler: (p) => setFlatParticipation(p) },
   "volunteer.events.flat.kids": { auth: true, module: "events", handler: (p, v) => listFlatKids(v, p.eventId) },
   "events.flat.list": { module: "events", handler: (p) => listFlatParticipation(p.eventId) },
@@ -251,6 +251,56 @@ const ROUTES = {
 function logSlow_(action, started, outcome) {
   const ms = Date.now() - started;
   if (ms >= 3000) console.log(JSON.stringify({ slow: true, action: String(action), ms: ms, outcome: String(outcome).slice(0, 80) }));
+}
+
+/** Keeps the shared caches full, so a visitor never has to wait for the
+ *  Sheet to be read from scratch.
+ *
+ *  Set up once, by whoever owns the script: in the Apps Script editor open
+ *  Triggers (the clock icon on the left) > Add Trigger, choose the function
+ *  warmCaches, event source "Time-driven", type "Minutes timer", every 5
+ *  minutes, and save. Nothing else is needed, and removing the trigger puts
+ *  everything back as it was. Each run refreshes the events, settings, blocks,
+ *  announcements, public totals and both dashboards, and notes that it is
+ *  alive (see cacheTtl_). */
+function warmCaches() {
+  const started = Date.now();
+  const cache = CacheService.getScriptCache();
+  const steps = {
+    events: () => {
+      invalidateEventsCache();
+      listEvents();
+    },
+    settings: () => {
+      cache.remove(CONFIG_CACHE_KEY);
+      configRowsMemo_ = null;
+      getConfigRows_();
+    },
+    blocks: () => {
+      cache.remove(BLOCKS_CACHE_KEY);
+      listBlocks();
+    },
+    announcements: () => {
+      cache.remove(ANNOUNCEMENTS_CACHE_KEY);
+      listActiveAnnouncements();
+    },
+    stats: () => {
+      invalidatePublicStatsCache();
+      getPublicStats();
+    },
+    dashboard: () => warmDashboardCache_(),
+  };
+  // The marker goes first, so what is stored below gets the longer time.
+  cache.put(WARMER_ALIVE_KEY, "1", WARMED_CACHE_SECONDS);
+  const failed = [];
+  Object.keys(steps).forEach((name) => {
+    try {
+      steps[name]();
+    } catch (err) {
+      failed.push(`${name}: ${err.message}`);
+    }
+  });
+  console.log(JSON.stringify({ warmed: true, ms: Date.now() - started, failed }));
 }
 
 function doGet(e) {

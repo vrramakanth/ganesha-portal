@@ -236,7 +236,12 @@ export const api = {
       song?: string;
       songMimeType?: string;
       comments?: string;
-    }) => apiPost<EventRegistration>("events.register", payload),
+      /** Lets the server recognise the same sign-up arriving twice. */
+      requestId?: string;
+    }) =>
+      // Waits longer and tries once more, which is safe because the same
+      // requestId is recognised by the server and answered, not stored twice.
+      apiPost<EventRegistration>("events.register", payload, { timeoutMs: 60_000, retries: 1 }),
     updateSong: (registrationId: string, mobile: string, song: string, songMimeType: string) =>
       apiPost<{ registrationId: string; songUrl: string }>("events.registrations.updateSong", {
         registrationId,
@@ -270,8 +275,12 @@ export const api = {
         kidsTotal?: number;
         kidsFlats?: number;
       }>("events.flat.list", fresh ? { eventId, fresh: Date.now() } : { eventId }),
-    rsvp: (eventId: string, response: "YES" | "NO") =>
-      apiPost<{ eventId: string; rsvpYes: number; rsvpNo: number }>("events.rsvp", { eventId, response }),
+    rsvp: (eventId: string, response: "YES" | "NO", requestId?: string) =>
+      apiPost<{ eventId: string; rsvpYes: number; rsvpNo: number }>(
+        "events.rsvp",
+        { eventId, response, requestId },
+        { timeoutMs: 60_000, retries: 1 }
+      ),
   },
   stats: {
     public: () => apiGet<PublicStats>("stats.public"),
