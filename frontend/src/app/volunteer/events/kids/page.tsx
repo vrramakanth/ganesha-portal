@@ -6,6 +6,7 @@ import { useAsync } from "@/lib/useAsync";
 import { useVolunteerAuth } from "@/lib/VolunteerAuthContext";
 import LoadingIndicator from "@/components/LoadingIndicator";
 import PageHeader from "@/components/PageHeader";
+import { kidsCsv } from "@/lib/kidsCsv";
 
 /** Every child listed for one Flat Opt-in event that asks for details: name,
  *  age, gender, flat and a contact number, on a printable sheet. Organisers
@@ -27,6 +28,17 @@ export default function KidsListPage() {
   );
 
   const rows = (data ?? []).flatMap((f) => f.children.map((c) => ({ ...c, flat: `${f.block}-${f.flat_number}`, mobile: f.mobile })));
+
+  function downloadExcel() {
+    if (!event || !data) return;
+    const blob = new Blob([kidsCsv(data)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${event.name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "event"}-kids-list.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   function printList() {
     if (!event) return;
@@ -63,13 +75,22 @@ export default function KidsListPage() {
             ))}
           </select>
         )}
-        <button
-          onClick={printList}
-          disabled={rows.length === 0}
-          className="w-full rounded-xl bg-maroon py-3 text-sm font-semibold text-white disabled:opacity-60"
-        >
-          Save as PDF / Print
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={downloadExcel}
+            disabled={rows.length === 0}
+            className="rounded-xl bg-maroon py-3 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            Download Excel
+          </button>
+          <button
+            onClick={printList}
+            disabled={rows.length === 0}
+            className="rounded-xl border border-border py-3 text-sm font-semibold text-maroon disabled:opacity-60"
+          >
+            Save as PDF / Print
+          </button>
+        </div>
       </div>
       <h1 className="hidden print:block text-lg font-bold">{event.name}: kids list</h1>
 
