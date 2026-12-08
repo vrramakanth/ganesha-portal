@@ -197,3 +197,25 @@ test("one failing step does not stop the others", () => {
   assert.doesNotThrow(() => w.ctx.warmCaches());
   assert.ok(w.cacheStore.has("events_rows") && w.cacheStore.has("public_stats"));
 });
+
+// ---------- what the public events list shows ----------
+test("the public events list leaves out organiser emails and token codes, but the backend still has them", () => {
+  const w = world();
+  const events = w.sheets["Events"];
+  const at = (c) => events.headers.indexOf(c);
+  events.rows[0][at("contact_volunteer")] = "organiser@example.com";
+  events.rows[0][at("token_code")] = "DIN-CODE";
+  const listed = w.measure({ action: "events.list" });
+  assert.ok(listed.reply.ok, listed.reply.error);
+  assert.ok(listed.reply.data.length > 0);
+  for (const event of listed.reply.data) {
+    assert.equal("contact_volunteer" in event, false);
+    assert.equal("token_code" in event, false);
+  }
+  assert.ok(!JSON.stringify(listed.reply).includes("organiser@example.com"));
+  assert.equal(listed.reply.data[0].event_id, "EVT-1"); // the rest of the row is intact
+  // internal use is unchanged: dinner tokens are still built from the code
+  w.resetExecution();
+  assert.equal(w.ctx.getEvent("EVT-1").token_code, "DIN-CODE");
+  assert.equal(w.ctx.getEvent("EVT-1").contact_volunteer, "organiser@example.com");
+});

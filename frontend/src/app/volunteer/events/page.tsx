@@ -1,5 +1,6 @@
 "use client";
 
+import { imageLoads, NOT_A_PICTURE_MESSAGE } from "@/lib/imageCheck";
 import { isUnlisted } from "@/lib/events";
 import { useState } from "react";
 import Link from "next/link";
@@ -491,6 +492,12 @@ export default function VolunteerEventsPage() {
     setError(null);
     setSubmitting(true);
     try {
+      // A picture address that is really a web page (a share link) would show
+      // as a broken picture on the event page and the WhatsApp card.
+      if (values.lookImage && !(await imageLoads(values.lookImage))) {
+        setError(NOT_A_PICTURE_MESSAGE);
+        return;
+      }
       const payload = {
         name: values.name,
         description: values.description,
