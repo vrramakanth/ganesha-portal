@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { api, ApiClientError } from "./api";
 import { disableGoogleAutoSelect } from "./googleIdentity";
 import { prefetchDashboard } from "./dashboardPrefetch";
+import { isExpired, msUntilExpiry, SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from "./sessionExpiry";
 import type { Volunteer } from "./types";
 
 const STORAGE_KEY = "gwg_volunteer_id_token";
@@ -38,6 +39,7 @@ function readTrustedCache(token: string): Volunteer | null {
     const parsed = JSON.parse(raw) as CachedVerification;
     if (parsed.token !== token) return null;
     if (Date.now() - parsed.verifiedAt > TRUST_WINDOW_MS) return null;
+    if (isExpired(token)) return null;
     return parsed.volunteer;
   } catch {
     return null;
@@ -63,6 +65,13 @@ export function VolunteerAuthProvider({ children }: { children: React.ReactNode 
     setStatus("signed-out");
   }
 
+  /** The organiser's Google sign-in has lapsed (they last signed in over an
+   *  hour ago): show the sign-in screen with a clear message. */
+  function expireSession() {
+    clearSession();
+    setError(SESSION_EXPIRED_MESSAGE);
+  }
+
   /** background=true is the trusted-cache path's quiet re-check: it must
    *  never flash "Checking sign-in…" over an already-rendered admin
    *  screen, and a network hiccup shouldn't sign someone out — only an
@@ -84,10 +93,13 @@ export function VolunteerAuthProvider({ children }: { children: React.ReactNode 
         return;
       }
       clearSession();
-      // A missing/expired token on first load is expected, not an error to surface.
       if (err instanceof ApiClientError && err.status !== 401) {
         setError(err.message);
+      } else if (background) {
+        // They were already looking at the app, so say why it went away.
+        setError(SESSION_EXPIRED_MESSAGE);
       }
+      // A missing/expired token on first load is expected, not an error to surface.
     }
   }
 
@@ -95,6 +107,14 @@ export function VolunteerAuthProvider({ children }: { children: React.ReactNode 
     const stored = window.sessionStorage.getItem(STORAGE_KEY);
     if (!stored) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
+      setStatus("signed-out");
+      return;
+    }
+    if (isExpired(stored)) {
+      // Left open past the hour: don't try a call that is bound to fail.
+      window.sessionStorage.removeItem(STORAGE_KEY);
+      window.sessionStorage.removeItem(CACHE_KEY);
+      setError(SESSION_EXPIRED_MESSAGE);
       setStatus("signed-out");
       return;
     }
@@ -113,6 +133,21 @@ export function VolunteerAuthProvider({ children }: { children: React.ReactNode 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // While signed in: any backend reply saying the sign-in has lapsed, or the
+  // token's own expiry time arriving, sends the organiser to sign in again.
+  useEffect(() => {
+    if (status !== "signed-in") return;
+    const onExpired = () => expireSession();
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    const left = idToken ? msUntilExpiry(idToken) : null;
+    const timer = left === null ? null : window.setTimeout(onExpired, Math.max(0, left - 30_000));
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+      if (timer !== null) window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, idToken]);
 
   function handleCredential(token: string) {
     prefetchDashboard(token);

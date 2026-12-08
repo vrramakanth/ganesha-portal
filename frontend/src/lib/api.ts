@@ -1,4 +1,5 @@
 import { CACHED_PUBLIC_ACTIONS, CACHED_PUBLIC_PARAM_ACTIONS } from "@/lib/publicCache";
+import { isSessionExpiredError, SESSION_EXPIRED_EVENT } from "@/lib/sessionExpiry";
 import type {
   Announcement,
   AuditLogEntry,
@@ -68,7 +69,16 @@ type Params = Record<string, any>;
 
 function unwrap<T>(json: unknown): T {
   const res = json as { ok: boolean; data?: T; error?: string; status?: number };
-  if (!res.ok) throw new ApiClientError(res.error || "Request failed", res.status || 500);
+  if (!res.ok) {
+    const message = res.error || "Request failed";
+    const status = res.status || 500;
+    // An organiser whose Google sign-in has lapsed: tell the sign-in provider,
+    // so it shows the sign-in screen instead of failing on every page.
+    if (typeof window !== "undefined" && isSessionExpiredError(message, status)) {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    }
+    throw new ApiClientError(message, status);
+  }
   return res.data as T;
 }
 
