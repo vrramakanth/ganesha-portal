@@ -40,6 +40,9 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
     setChildren((list) => list.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   }
   const [submitting, setSubmitting] = useState(false);
+  // Saving can be slow when the server is busy; after a few seconds say so,
+  // so people wait instead of tapping again.
+  const [slowSave, setSlowSave] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ participating: boolean; kids: number; label: string } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -54,6 +57,7 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
     if (welcoming === null) return;
     setError(null);
     setSubmitting(true);
+    const slowTimer = setTimeout(() => setSlowSave(true), 6000);
     try {
       const result = await api.events.flatSet({
         eventId,
@@ -69,6 +73,8 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Could not save your answer. Please try again.");
     } finally {
+      clearTimeout(slowTimer);
+      setSlowSave(false);
       setSubmitting(false);
     }
   }
@@ -226,6 +232,12 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
               >
                 {submitting ? "Saving…" : "Save"}
               </button>
+              {slowSave && (
+                <p className="text-xs text-muted">
+                  Still saving. The server is busy, so this can take up to a minute. Please keep this page open and
+                  don&apos;t tap again.
+                </p>
+              )}
               {error && <p className="text-xs text-red-600">{error}</p>}
             </>
           )}

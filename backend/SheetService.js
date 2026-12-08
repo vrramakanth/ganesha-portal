@@ -122,6 +122,23 @@ function updateRowFields(sheet, rowIndex, fields) {
   invalidateDashboardCache_();
 }
 
+/** Same result as updateRowFields for a row that holds only plain values (no
+ *  formulas), in two Sheets calls however many fields change: one read of the
+ *  row and one write. updateRowFields makes one call per field, which adds up
+ *  on a slow spreadsheet. */
+function setRowFields_(sheet, rowIndex, fields) {
+  const headers = getHeaders(sheet);
+  const range = sheet.getRange(rowIndex, 1, 1, headers.length);
+  const values = range.getValues()[0];
+  Object.keys(fields).forEach((key) => {
+    const col = headers.indexOf(key);
+    if (col === -1) throw new ApiError(`Unknown column: ${key}`, 500);
+    values[col] = fields[key];
+  });
+  range.setValues([values]);
+  invalidateDashboardCache_();
+}
+
 /** Runs fn holding the script-wide lock — use around read-modify-write
  *  sequences (id generation, entitlement redemption) that must not race
  *  across concurrent requests. */

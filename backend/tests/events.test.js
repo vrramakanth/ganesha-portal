@@ -116,7 +116,7 @@ function flatBackend(event) {
     rowsToObjects: () => rows,
     // Sheets drops a leading apostrophe (it only forces text), so the mock does too
     appendObject: (_s, o) => rows.push(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" ? v.replace(/^'/, "") : v]))),
-    updateRowFields: (_s, i, f) => Object.assign(rows[i - 2], f),
+    setRowFields_: (_s, i, f) => Object.assign(rows[i - 2], f),
     requirePermission: () => {},
   });
   return { ctx, rows };
@@ -146,4 +146,27 @@ test("an event without kid details keeps the plain count", () => {
 test("the kids list route is for signed-in organisers only", () => {
   const route = loadBackend().read("ROUTES")["volunteer.events.flat.kids"];
   assert.equal(route.auth, true);
+});
+
+test("setRowFields_ writes a whole row in two sheet calls", () => {
+  const ctx = loadBackend();
+  const calls = [];
+  const row = ["E9", "A", "101", "TRUE", 1, "", ""];
+  const range = { getValues: () => { calls.push("read"); return [row.slice()]; }, setValues: (v) => { calls.push("write"); range.written = v; } };
+  const sheet = { getRange: () => range, getLastColumn: () => 7 };
+  Object.assign(ctx, { getHeaders: () => ["event_id", "block", "flat_number", "participating", "kids", "children", "mobile"], invalidateDashboardCache_: () => {} });
+  ctx.setRowFields_(sheet, 2, { kids: 3, mobile: "9876543210" });
+  assert.deepEqual(calls, ["read", "write"]);
+  assert.deepEqual([...range.written[0]], ["E9", "A", "101", "TRUE", 3, "", "9876543210"]);
+  assert.throws(() => ctx.setRowFields_(sheet, 2, { nope: 1 }), /Unknown column/);
+});
+
+test("slow requests are logged with their action name", () => {
+  const ctx = loadBackend();
+  const lines = [];
+  ctx.console = { log: (m) => lines.push(m) };
+  ctx.logSlow_("events.flat.set", Date.now() - 5000, "ok");
+  ctx.logSlow_("events.list", Date.now() - 100, "ok");
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /events.flat.set/);
 });
