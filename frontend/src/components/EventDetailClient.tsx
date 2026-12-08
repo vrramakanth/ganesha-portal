@@ -202,6 +202,9 @@ export default function EventDetailClient({ eventId }: { eventId: string }) {
   const description = splitMagicMoments(event.description ?? "");
   const banner = eventBanner(event);
   const look = eventCardTheme(event);
+  // The organiser's own picture for this event (the same one used on its link
+  // card). Events that only get a picture from the older name-based look don't show it.
+  const picture = /^(\/[A-Za-z0-9_\-./]+|https:\/\/\S+)$/.test((event.look_image ?? "").trim()) ? (event.look_image ?? "").trim() : null;
 
   function updatePerformance(key: string, patch: Partial<Performance>) {
     setPerformances((prev) => prev.map((p) => (p.key === key ? { ...p, ...patch } : p)));
@@ -325,6 +328,10 @@ export default function EventDetailClient({ eventId }: { eventId: string }) {
         backHref={isUnlisted(event) ? HUB_URL : "/events"}
         backLabel={isUnlisted(event) ? "← Namma Habba" : "← Events"}
       />
+      {picture && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={picture} alt={event.name} className="w-full rounded-2xl border border-border" />
+      )}
       {banner && (
         <div
           className="rounded-2xl bg-maroon p-4 text-white shadow-sm"
