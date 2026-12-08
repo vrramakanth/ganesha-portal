@@ -11,3 +11,9 @@ export const CACHED_PUBLIC_ACTIONS = new Set([
   "blocks.list",
   "guests.list",
 ]);
+
+/** Public reads that take one fixed parameter, cached the same way. Anything
+ *  else in the query is dropped and the value must be a plain id. */
+export const CACHED_PUBLIC_PARAM_ACTIONS: Record<string, string> = {
+  "events.flat.list": "eventId",
+};

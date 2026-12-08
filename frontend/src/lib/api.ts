@@ -1,4 +1,4 @@
-import { CACHED_PUBLIC_ACTIONS } from "@/lib/publicCache";
+import { CACHED_PUBLIC_ACTIONS, CACHED_PUBLIC_PARAM_ACTIONS } from "@/lib/publicCache";
 import type {
   Announcement,
   AuditLogEntry,
@@ -102,7 +102,12 @@ const inFlightGets = new Map<string, Promise<unknown>>();
  *  cache (see /api/public). Volunteer pages go straight to the backend so
  *  what an admin has just changed shows immediately. */
 function usesCdnCache(action: string, params: Params): boolean {
-  if (!CACHED_PUBLIC_ACTIONS.has(action) || Object.keys(params).length > 0) return false;
+  const paramName = CACHED_PUBLIC_PARAM_ACTIONS[action];
+  const keys = Object.keys(params);
+  const plain = CACHED_PUBLIC_ACTIONS.has(action) && keys.length === 0;
+  // A fixed-parameter read is cached only when that parameter is the whole query.
+  const withParam = paramName !== undefined && keys.length === 1 && keys[0] === paramName;
+  if (!plain && !withParam) return false;
   if (typeof window === "undefined") return false;
   return !window.location.pathname.startsWith("/volunteer");
 }
@@ -129,7 +134,10 @@ async function fetchWithTimeout(input: string, init: RequestInit = {}): Promise<
 
 async function apiGet<T>(action: string, params: Params = {}): Promise<T> {
   if (usesCdnCache(action, params)) {
-    const cachedKey = `/api/public?action=${encodeURIComponent(action)}`;
+    const extra = Object.entries(params)
+      .map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+      .join("");
+    const cachedKey = `/api/public?action=${encodeURIComponent(action)}${extra}`;
     const existing = inFlightGets.get(cachedKey);
     if (existing) return existing as Promise<T>;
     const promise = (async () => {
@@ -222,14 +230,15 @@ export const api = {
         "events.flat.set",
         payload
       ),
-    flatList: (eventId: string) =>
+    /** `fresh` skips the shared cache, so a flat that has just answered sees itself in the list. */
+    flatList: (eventId: string, fresh = false) =>
       apiGet<{
         participating: { block: string; flat_number: string }[];
         notParticipating: number;
         /** Absent on a backend that predates the kids count. */
         kidsTotal?: number;
         kidsFlats?: number;
-      }>("events.flat.list", { eventId }),
+      }>("events.flat.list", fresh ? { eventId, fresh: Date.now() } : { eventId }),
     rsvp: (eventId: string, response: "YES" | "NO") =>
       apiPost<{ eventId: string; rsvpYes: number; rsvpNo: number }>("events.rsvp", { eventId, response }),
   },
