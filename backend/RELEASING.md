@@ -34,6 +34,17 @@ The account behind the login must be able to edit every script. If a script is o
 
 None of these are secrets. The login in `CLASP_CREDENTIALS` is.
 
+## Cache warmer (one-time setup per festival, makes the app faster)
+
+The app keeps copies of the events, settings, blocks, announcements, public totals and the organiser dashboard in Google's cache so most visits never read the Sheet. After a few minutes the copies expire, and the next visitor waits while they are rebuilt. `warmCaches` rebuilds them on a timer so nobody waits.
+
+Set it up once, by the script owner:
+1. In the Apps Script editor, click **Triggers** (the clock icon on the left), then **Add Trigger**.
+2. Function to run: `warmCaches`. Event source: **Time-driven**. Type: **Minutes timer**. Interval: **Every 5 minutes**. Save.
+3. The first time, Google asks the owner to confirm access. That is expected, and it uses the same access the app already has.
+
+While it runs, the caches last up to 15 minutes. If the trigger is removed or stops, they return to their normal short lifetimes within 15 minutes, so nothing stays out of date for long. Each run's result (time taken, any step that failed) is in **Executions → the run → Logs**. To turn it off, delete the trigger.
+
 ## Version stamp
 
 `Version.js` says `"unstamped"` in the repository. The deploy replaces it with the short commit id in a temporary copy. A backend that shows **pasted by hand (no version stamp)** was updated manually. After a pasted update, paste every backend file, not just one, then Deploy → Manage deployments → Edit → New version.

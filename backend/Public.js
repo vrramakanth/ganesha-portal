@@ -78,7 +78,7 @@ function listBlocks() {
   const cache = CacheService.getScriptCache();
   const cached = cache.get(BLOCKS_CACHE_KEY);
   const rows = cached ? JSON.parse(cached) : rowsToObjects(getSheet(SHEETS.BLOCKS));
-  if (!cached) cache.put(BLOCKS_CACHE_KEY, JSON.stringify(rows), BLOCKS_CACHE_SECONDS);
+  if (!cached) cache.put(BLOCKS_CACHE_KEY, JSON.stringify(rows), cacheTtl_(BLOCKS_CACHE_SECONDS));
   return rows.filter((b) => String(b.active).toUpperCase() === "TRUE");
 }
 
@@ -163,7 +163,7 @@ function getPublicStats() {
     futureCosts: getFutureCostsTotal(allExpenseRows),
   };
 
-  cache.put(PUBLIC_STATS_CACHE_KEY, JSON.stringify(stats), PUBLIC_STATS_CACHE_SECONDS);
+  cache.put(PUBLIC_STATS_CACHE_KEY, JSON.stringify(stats), cacheTtl_(PUBLIC_STATS_CACHE_SECONDS));
   return Object.assign({}, stats, { donationsOpen: isDonationsOpen(), wrappedUp: isFestivalWrappedUp() });
 }
 

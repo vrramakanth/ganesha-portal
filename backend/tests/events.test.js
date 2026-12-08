@@ -154,7 +154,7 @@ test("setRowFields_ writes a whole row in two sheet calls", () => {
   const row = ["E9", "A", "101", "TRUE", 1, "", ""];
   const range = { getValues: () => { calls.push("read"); return [row.slice()]; }, setValues: (v) => { calls.push("write"); range.written = v; } };
   const sheet = { getRange: () => range, getLastColumn: () => 7 };
-  Object.assign(ctx, { getHeaders: () => ["event_id", "block", "flat_number", "participating", "kids", "children", "mobile"], invalidateDashboardCache_: () => {} });
+  Object.assign(ctx, { getHeaders: () => ["event_id", "block", "flat_number", "participating", "kids", "children", "mobile"], afterWrite_: () => {} });
   ctx.setRowFields_(sheet, 2, { kids: 3, mobile: "9876543210" });
   assert.deepEqual(calls, ["read", "write"]);
   assert.deepEqual([...range.written[0]], ["E9", "A", "101", "TRUE", 3, "", "9876543210"]);

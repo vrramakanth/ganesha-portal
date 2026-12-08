@@ -317,7 +317,7 @@ function sanitizeTransactionForResident(t) {
 
 function listTransactions(volunteer) {
   requirePermission(volunteer, "Finance");
-  return rowsToObjects(getSheet(SHEETS.TRANSACTIONS));
+  return cachedSheetRows_(SHEETS.TRANSACTIONS, () => rowsToObjects(getSheet(SHEETS.TRANSACTIONS)));
 }
 
 function verifyPaymentManual(volunteer, transactionId, notes) {

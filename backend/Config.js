@@ -81,7 +81,7 @@ function getConfigRows_() {
   const cached = cache.get(CONFIG_CACHE_KEY);
   if (cached) return (configRowsMemo_ = JSON.parse(cached));
   const rows = rowsToObjects(getSheet(SHEETS.CONFIGURATION));
-  cache.put(CONFIG_CACHE_KEY, JSON.stringify(rows), CONFIG_CACHE_SECONDS);
+  cache.put(CONFIG_CACHE_KEY, JSON.stringify(rows), cacheTtl_(CONFIG_CACHE_SECONDS));
   return (configRowsMemo_ = rows);
 }
 
@@ -172,7 +172,9 @@ function setConfig(key, value) {
   }
   const text = value === null || value === undefined ? "" : String(value);
   sheet.getRange(rowIndex, valueCol).setNumberFormat("@").setValue(text);
-  invalidateDashboardCache_();
+  // The ID counters change on every sign-up and payment, and nothing on the
+  // dashboard shows them, so they must not empty it.
+  if (String(key).indexOf("counter_") !== 0) invalidateDashboardCache_();
   configRowsMemo_ = null;
   CacheService.getScriptCache().remove(CONFIG_CACHE_KEY);
 }
