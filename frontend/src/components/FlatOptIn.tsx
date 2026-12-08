@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, ApiClientError } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
@@ -9,10 +9,15 @@ import BlockSelect from "@/components/BlockSelect";
 import FlatInput from "@/components/FlatInput";
 import MobileInput from "@/components/MobileInput";
 import { flatOptInCopy } from "@/lib/flatOptInCopy";
+import { clearPending, isRetryable, loadPending, storePending } from "@/lib/pendingSave";
 import type { EventRecord, FlatChild } from "@/lib/types";
 
 type ChildDraft = { name: string; age: string; gender: string };
 const EMPTY_CHILD: ChildDraft = { name: "", age: "", gender: "" };
+
+type FlatPayload = Parameters<typeof api.events.flatSet>[0];
+const RETRY_EVERY_MS = 20_000;
+const MAX_AUTO_RETRIES = 12;
 
 /** "Is your flat taking part?" for a Flat Opt-in event (e.g. Trick or Treat,
  *  door-to-door carols), in the organiser's own wording for the event (see flatOptInCopy):
@@ -53,25 +58,81 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
     [eventId, refreshKey, detailed]
   );
 
+  // An answer the server hasn't confirmed yet. It is kept on the phone and sent
+  // again until it lands, so a slow server never costs anyone their answer.
+  const [pending, setPending] = useState<FlatPayload | null>(null);
+  const [retries, setRetries] = useState(0);
+  const sending = useRef(false);
+
+  /** One attempt to send. Returns true when the server has confirmed it. */
+  async function send(payload: FlatPayload): Promise<boolean> {
+    if (sending.current) return false;
+    sending.current = true;
+    try {
+      const result = await api.events.flatSet(payload);
+      clearPending("flat", eventId);
+      setPending(null);
+      setSaved({ participating: result.participating, kids: result.kids ?? 0, label: `${result.block}-${result.flatNumber}` });
+      saveProfile({ ...profile, block: payload.block, flatNumber: payload.flatNumber });
+      setRefreshKey((k) => k + 1);
+      return true;
+    } catch (err) {
+      const status = err instanceof ApiClientError ? err.status : null;
+      if (isRetryable(status)) {
+        setPending(payload); // keep it and keep trying
+      } else {
+        clearPending("flat", eventId);
+        setPending(null);
+        setError(err instanceof ApiClientError ? err.message : "Could not save your answer. Please try again.");
+      }
+      return false;
+    } finally {
+      sending.current = false;
+    }
+  }
+
+  // An answer left over from an earlier visit is sent again straight away.
+  useEffect(() => {
+    const left = loadPending<FlatPayload>("flat", eventId);
+    if (left) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPending(left.payload);
+      void send(left.payload);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventId]);
+
+  // While one is waiting, try again every 20 seconds (up to 12 times).
+  useEffect(() => {
+    if (!pending || retries >= MAX_AUTO_RETRIES) return;
+    const timer = setTimeout(() => {
+      setRetries((n) => n + 1);
+      void send(pending);
+    }, RETRY_EVERY_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, retries]);
+
   async function save() {
     if (welcoming === null) return;
     setError(null);
     setSubmitting(true);
     const slowTimer = setTimeout(() => setSlowSave(true), 6000);
+    const payload: FlatPayload = {
+      eventId,
+      block,
+      flatNumber: flat,
+      participating: welcoming,
+      kids: detailedMode ? children.length : kidsSupported ? Number(kids) || 0 : 0,
+      ...(detailedMode
+        ? { children: children.map((c) => ({ name: c.name.trim(), age: Number(c.age), gender: c.gender as FlatChild["gender"] })), mobile }
+        : {}),
+    };
+    // Written down before sending, so closing the page mid-save loses nothing.
+    storePending("flat", eventId, payload);
+    setRetries(0);
     try {
-      const result = await api.events.flatSet({
-        eventId,
-        block,
-        flatNumber: flat,
-        participating: welcoming,
-        kids: detailedMode ? children.length : kidsSupported ? Number(kids) || 0 : 0,
-        ...(detailedMode ? { children: children.map((c) => ({ name: c.name.trim(), age: Number(c.age), gender: c.gender as FlatChild["gender"] })), mobile } : {}),
-      });
-      setSaved({ participating: result.participating, kids: result.kids ?? 0, label: `${result.block}-${result.flatNumber}` });
-      saveProfile({ ...profile, block, flatNumber: flat });
-      setRefreshKey((k) => k + 1);
-    } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Could not save your answer. Please try again.");
+      await send(payload);
     } finally {
       clearTimeout(slowTimer);
       setSlowSave(false);
@@ -98,7 +159,29 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
     <div className="space-y-4">
       {open && (
         <div className="space-y-3 rounded-xl border border-border bg-card p-4">
-          {saved ? (
+          {pending && !saved ? (
+            <div className="space-y-2 text-sm">
+              <p className="font-semibold text-amber-800">Your answer is saved on this phone.</p>
+              <p className="text-muted">
+                The server is slow right now, so it hasn&apos;t reached the organisers yet. We&apos;ll keep sending it.
+                Keep this page open, or come back to it later.
+              </p>
+              <p className="text-xs text-muted">
+                Flat {pending.block}-{pending.flatNumber}: {pending.participating ? "taking part" : "not this time"}
+                {pending.kids > 0 ? `, ${pending.kids} ${pending.kids === 1 ? "kid" : "kids"}` : ""}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setRetries(0);
+                  void send(pending);
+                }}
+                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-maroon"
+              >
+                Try again now
+              </button>
+            </div>
+          ) : saved ? (
             <p className="text-sm text-green-700">
               Thank you! Flat {saved.label}: {saved.participating ? "taking part 🙌" : "not this time"}
               {saved.kids > 0 ? `, ${saved.kids} ${saved.kids === 1 ? "kid" : "kids"} joining` : ""}.{" "}
