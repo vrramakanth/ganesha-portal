@@ -73,8 +73,10 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
   // instead of a box whose answer would be thrown away.
   // ...and only when the organiser asked a kids question for this event.
   const kidsSupported = data?.kidsTotal !== undefined && copy.kidsLabel !== null;
-  // Details are only asked when the backend can store them (it reports a kids total).
-  const detailedMode = detailed && kidsSupported;
+  // The details form depends only on the event's own setting. That setting can
+  // only be saved by a backend that stores children, and it must not wait on
+  // the flats list (which can be slow to load).
+  const detailedMode = detailed && copy.kidsLabel !== null;
   const childrenOk = children.every((c) => c.name.trim() && /^\d{1,2}$/.test(c.age) && c.gender);
   const mobileOk = children.length === 0 || /^[6-9]\d{9}$/.test(mobile);
   const byBlock = new Map<string, string[]>();
