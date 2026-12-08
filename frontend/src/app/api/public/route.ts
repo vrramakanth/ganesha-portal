@@ -1,4 +1,4 @@
-import { CACHED_PUBLIC_ACTIONS } from "@/lib/publicCache";
+import { CACHED_PUBLIC_ACTIONS, CACHED_PUBLIC_PARAM_ACTIONS } from "@/lib/publicCache";
 
 // The CDN keeps a copy for a minute and, after that, serves the previous copy
 // instantly for up to five more while it fetches a fresh one in the background.
@@ -12,14 +12,21 @@ function failure(message: string, status: number) {
  *  caching. Anything else is refused, so this can't be used to reach the
  *  volunteer or resident-data actions. */
 export async function GET(request: Request) {
-  const action = new URL(request.url).searchParams.get("action") ?? "";
-  if (!CACHED_PUBLIC_ACTIONS.has(action)) return failure("Unknown action", 404);
+  const query = new URL(request.url).searchParams;
+  const action = query.get("action") ?? "";
+  const paramName = CACHED_PUBLIC_PARAM_ACTIONS[action];
+  if (!CACHED_PUBLIC_ACTIONS.has(action) && !paramName) return failure("Unknown action", 404);
 
   const base = process.env.NEXT_PUBLIC_API_URL;
   if (!base) return failure("API is not configured", 500);
 
   const upstream = new URL(base);
   upstream.searchParams.set("action", action);
+  if (paramName) {
+    const value = query.get(paramName) ?? "";
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(value)) return failure("Invalid request", 400);
+    upstream.searchParams.set(paramName, value);
+  }
 
   try {
     const res = await fetch(upstream, { cache: "no-store" });

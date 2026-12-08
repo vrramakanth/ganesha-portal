@@ -43,7 +43,7 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ participating: boolean; kids: number; label: string } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const { data } = useAsync(() => api.events.flatList(eventId), [eventId, refreshKey]);
+  const { data } = useAsync(() => api.events.flatList(eventId, refreshKey > 0), [eventId, refreshKey]);
 
   async function save() {
     if (welcoming === null) return;
