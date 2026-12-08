@@ -29,6 +29,18 @@ export default function FlatOptInReportPage({ params }: { params: Promise<{ even
     return <p className="px-5 pt-8 text-sm text-red-600">{error ?? "Could not load the list."}</p>;
   }
 
+  // Events that collect each child's details are run by the organisers.
+  if (String(event.optin_kid_details).toUpperCase() === "TRUE") {
+    return (
+      <div className="flex flex-col gap-3 px-5 pt-8">
+        <p className="text-sm text-muted">This list is managed by the organisers.</p>
+        <Link href={`/events/${eventId}`} className="text-sm font-semibold text-maroon underline">
+          Back to the event
+        </Link>
+      </div>
+    );
+  }
+
   const theme = eventCardTheme(event);
   const primary = theme?.primary ?? "var(--maroon)";
   const accent = theme?.accent ?? "var(--saffron)";

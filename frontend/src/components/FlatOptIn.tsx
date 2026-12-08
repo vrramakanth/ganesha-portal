@@ -43,7 +43,12 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ participating: boolean; kids: number; label: string } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const { data } = useAsync(() => api.events.flatList(eventId, refreshKey > 0), [eventId, refreshKey]);
+  // An event that collects each child's details is run by the organisers, so
+  // residents see no flats list or totals, and nothing needs fetching.
+  const { data } = useAsync(
+    () => (detailed ? Promise.resolve(null) : api.events.flatList(eventId, refreshKey > 0)),
+    [eventId, refreshKey, detailed]
+  );
 
   async function save() {
     if (welcoming === null) return;
@@ -227,6 +232,7 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
         </div>
       )}
 
+      {!detailed && (
       <div className="space-y-2">
         <div className={`grid gap-2 ${kidsSupported ? "grid-cols-2" : "grid-cols-1"}`}>
           <div className="rounded-lg border border-border bg-background px-3 py-2.5 text-center">
@@ -258,6 +264,7 @@ export default function FlatOptIn({ event, open }: { event: EventRecord; open: b
           </p>
         ))}
       </div>
+      )}
     </div>
   );
 }
