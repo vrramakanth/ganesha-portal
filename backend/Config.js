@@ -72,13 +72,17 @@ const CONFIG_CACHE_SECONDS = 300; // 5 min, same as public stats
  *  cost multiple times over. Caching the whole Configuration sheet here
  *  — the lowest common layer — fixes all of those at once instead of
  *  needing a separate cache at each call site. */
+let configRowsMemo_ = null; // one request = one execution, so this never outlives a request
 function getConfigRows_() {
+  // Asked many times in one request (festival.get reads about forty values):
+  // read the shared cache once, not once per value.
+  if (configRowsMemo_) return configRowsMemo_;
   const cache = CacheService.getScriptCache();
   const cached = cache.get(CONFIG_CACHE_KEY);
-  if (cached) return JSON.parse(cached);
+  if (cached) return (configRowsMemo_ = JSON.parse(cached));
   const rows = rowsToObjects(getSheet(SHEETS.CONFIGURATION));
   cache.put(CONFIG_CACHE_KEY, JSON.stringify(rows), CONFIG_CACHE_SECONDS);
-  return rows;
+  return (configRowsMemo_ = rows);
 }
 
 /** Reads a value from the Configuration sheet (key/value rows). */
@@ -169,6 +173,7 @@ function setConfig(key, value) {
   const text = value === null || value === undefined ? "" : String(value);
   sheet.getRange(rowIndex, valueCol).setNumberFormat("@").setValue(text);
   invalidateDashboardCache_();
+  configRowsMemo_ = null;
   CacheService.getScriptCache().remove(CONFIG_CACHE_KEY);
 }
 
