@@ -61,8 +61,18 @@ function invalidateEventsCache() {
   CacheService.getScriptCache().remove(EVENTS_CACHE_KEY);
 }
 
+/** What the public events list leaves out. Both are for the organisers and the
+ *  backend's own use (who created the event; the prefix for dinner tokens): the
+ *  website never shows them, and the first is a personal email address. Inside
+ *  the backend, getEvent and the rest still see the whole row. */
+const NON_PUBLIC_EVENT_COLUMNS = ["contact_volunteer", "token_code"];
+
 function listEvents() {
-  return getEventRows_();
+  return getEventRows_().map((row) => {
+    const publicRow = Object.assign({}, row);
+    NON_PUBLIC_EVENT_COLUMNS.forEach((column) => delete publicRow[column]);
+    return publicRow;
+  });
 }
 
 /** Optional event columns, added on first save. A Flat Opt-in event's own
