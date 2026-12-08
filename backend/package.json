@@ -4,7 +4,8 @@
   "description": "Implements the API surface from `claude.md` \u00a750 on top of Google Sheets (\u00a734, \u00a751). This is a single Apps Script **Web App** \u2014 there's no real URL routing, so every request is `POST/GET <web-app-url>?action=<name>`.",
   "main": "Announcements.js",
   "scripts": {
-    "test": "node --test \"tests/*.test.js\""
+    "test": "node --test \"tests/*.test.js\"",
+    "profile": "node scripts/profile-requests.js"
   },
   "keywords": [],
   "author": "",

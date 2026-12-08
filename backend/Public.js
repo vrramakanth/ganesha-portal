@@ -105,7 +105,8 @@ function getPublicStats() {
   // into the cached stats, so closing donations shows up immediately.
   if (cached) return Object.assign(JSON.parse(cached), { donationsOpen: isDonationsOpen(), wrappedUp: isFestivalWrappedUp() });
 
-  const transactions = rowsToObjects(getSheet(SHEETS.TRANSACTIONS)).filter((t) =>
+  // Only the four columns the totals use, not the whole 22-column sheet.
+  const transactions = rowsToObjectsCols_(getSheet(SHEETS.TRANSACTIONS), ["status", "amount", "block", "flat_number"]).filter((t) =>
     SUCCESS_STATUSES.includes(t.status)
   );
 

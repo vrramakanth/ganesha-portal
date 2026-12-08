@@ -29,12 +29,13 @@ function getVolunteerDashboard(volunteer) {
 }
 
 function computeVolunteerDashboard_(hasFinance) {
-  const transactions = rowsToObjects(getSheet(SHEETS.TRANSACTIONS));
+  // Only the columns the totals use, not the whole wide sheets.
+  const transactions = rowsToObjectsCols_(getSheet(SHEETS.TRANSACTIONS), ["status", "amount"]);
   const successful = transactions.filter((t) => SUCCESS_STATUSES.includes(t.status));
-  const allEntitlements = rowsToObjects(getSheet(SHEETS.ENTITLEMENTS));
+  const allEntitlements = rowsToObjectsCols_(getSheet(SHEETS.ENTITLEMENTS), ["status", "allocated_quantity", "redeemed_quantity"]);
   const entitlements = allEntitlements.filter((e) => ACTIVATED_ENTITLEMENT_STATUSES.includes(e.status));
-  const volunteers = rowsToObjects(getSheet(SHEETS.VOLUNTEERS)).filter((v) => v.status === "ACTIVE");
-  const events = rowsToObjects(getSheet(SHEETS.EVENTS));
+  const volunteers = rowsToObjectsCols_(getSheet(SHEETS.VOLUNTEERS), ["status"]).filter((v) => v.status === "ACTIVE");
+  const events = rowsToObjectsCols_(getSheet(SHEETS.EVENTS), ["registration_deadline"]);
 
   const alerts = [];
   if (hasFinance) {
