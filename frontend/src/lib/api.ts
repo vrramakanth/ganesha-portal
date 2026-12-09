@@ -621,6 +621,9 @@ export const api = {
     listModules: (idToken: string) => apiGet<EnabledModules>("volunteer.modules.list", { idToken }),
     updateModules: (idToken: string, updates: Partial<EnabledModules>) =>
       apiPost<EnabledModules>("volunteer.modules.update", { idToken, updates }),
+    /** The full-width picture on the Home page. Sending no picture removes it. */
+    uploadHomeImage: (idToken: string, image: string, mimeType: string) =>
+      apiPost<{ homeImageUrl: string }>("volunteer.branding.uploadHomeImage", { idToken, image, mimeType }, { timeoutMs: 60_000 }),
     /** A picture for an event, already fitted to the share card by the browser. */
     uploadEventImage: (idToken: string, image: string, mimeType: string) =>
       apiPost<{ url: string }>("volunteer.events.uploadImage", { idToken, image, mimeType }, { timeoutMs: 60_000 }),

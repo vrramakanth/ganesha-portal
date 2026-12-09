@@ -115,6 +115,7 @@ const ROUTES = {
   "volunteer.modules.list": { auth: true, handler: () => getEnabledModules() },
   "volunteer.modules.update": { auth: true, handler: (p, v) => setEnabledModules(v, p.updates || {}) },
   "volunteer.events.uploadImage": { auth: true, module: "events", handler: (p, v) => uploadEventImage(v, p.image, p.mimeType) },
+  "volunteer.branding.uploadHomeImage": { auth: true, handler: (p, v) => uploadHomeImage(v, p.image, p.mimeType) },
   "volunteer.branding.uploadHeroImage": { auth: true, handler: (p, v) => uploadHeroImage(v, p.image, p.mimeType) },
   "volunteer.backup.run": { auth: true, handler: (p, v) => runBackupNow(v) },
   "volunteer.auditLog.list": { auth: true, handler: (p, v) => listAuditLog(v) },

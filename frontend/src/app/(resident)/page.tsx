@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
 import { useFestivalConfig } from "@/lib/FestivalConfigContext";
 import { photoAlbumUrl } from "@/lib/photoAlbum";
+import { eventPicture } from "@/lib/eventTheme";
 import { HUB_URL } from "@/lib/hub";
 import { trackEvent } from "@/lib/track";
 import { formatCurrency, formatEventWhenMulti, formatNextTime } from "@/lib/date";
@@ -49,6 +50,7 @@ function costsAheadStatus(
 export default function Home() {
   const { festival, modules, communityName } = useFestivalConfig();
   const albumUrl = photoAlbumUrl(festival);
+  const homePicture = eventPicture({ look_image: festival?.home_image_url }); // a path on the site or an https link
   // Each fetched independently — these used to be bundled into one
   // Promise.all, which meant a hiccup in any single one (this backend,
   // Apps Script, occasionally blips) blanked out the totals, Upcoming,
@@ -142,6 +144,18 @@ export default function Home() {
         </h1>
         <p className="text-muted text-sm">{festival?.tagline ?? ""}</p>
       </header>
+
+      {homePicture && (
+        <a href={homePicture} target="_blank" rel="noopener noreferrer" className="block space-y-1.5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={homePicture}
+            alt={`${festival?.festival_name || "Festival"} calendar and highlights`}
+            className="w-full rounded-2xl border border-border shadow-sm"
+          />
+          <span className="block text-center text-xs text-muted">Tap the picture to see it bigger</span>
+        </a>
+      )}
 
       {festival?.theme_banner?.trim() && (
         <section

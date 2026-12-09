@@ -139,6 +139,30 @@ function uploadHeroImage(volunteer, image, mimeType) {
   return { heroImageUrl: url };
 }
 
+/** A picture shown full width on the resident Home page, under the festival
+ *  name: a calendar of the festival's events, a poster, a map. Separate from the
+ *  small hero image above. The setting `home_image_url` can also be typed
+ *  straight into the Configuration sheet (a path on the site such as
+ *  /images/calendar.jpg, or an https address). Sending no picture clears it. */
+function uploadHomeImage(volunteer, image, mimeType) {
+  requirePermission(volunteer, "Operations");
+  const before = getConfig("home_image_url", "");
+  if (!image) {
+    setConfig("home_image_url", "");
+    logAudit(volunteer.email, "Removed home page picture", "Configuration", "home_image_url", before, "");
+    return { homeImageUrl: "" };
+  }
+  if (typeof image !== "string") throw new ApiError("Choose a picture to upload", 400);
+  if (EVENT_IMAGE_TYPES.indexOf(String(mimeType)) === -1) {
+    throw new ApiError("The picture must be a JPEG, PNG or WebP file", 400);
+  }
+  if (image.length > MAX_EVENT_IMAGE_BASE64_LENGTH) throw new ApiError("That picture is too large. Please use one under 4 MB", 400);
+  const url = uploadDriveImage("Branding", image, mimeType, `home-picture-${Date.now()}`, 1400);
+  setConfig("home_image_url", url);
+  logAudit(volunteer.email, "Uploaded home page picture", "Configuration", "home_image_url", before, url);
+  return { homeImageUrl: url };
+}
+
 /** The WhatsApp number residents are pointed to for things this app
  *  can't do itself (Report a Bug, requesting a change to a locked
  *  Community Dinner registration). Configurable so it doesn't need a

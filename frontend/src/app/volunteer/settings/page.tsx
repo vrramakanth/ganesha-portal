@@ -6,6 +6,7 @@ import { useAsync } from "@/lib/useAsync";
 import { useVolunteerAuth } from "@/lib/VolunteerAuthContext";
 import { useFestivalConfig } from "@/lib/FestivalConfigContext";
 import { fileToBase64 } from "@/lib/file";
+import { resizeForUpload } from "@/lib/resizeImage";
 import type { ConfigEntry, EnabledModules, ModuleKey } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 import LoadingIndicator from "@/components/LoadingIndicator";
@@ -91,6 +92,7 @@ const MEAL_PRICING_FIELDS: Field[] = [
   { key: "meal_child_price", label: "Child price (₹)", description: "Per-plate rate for children (6-12).", type: "number" },
 ];
 
+const MAX_HOME_PICTURE_BYTES = 25 * 1024 * 1024;
 const MAX_HERO_BYTES = 8 * 1024 * 1024; // 8MB — same guard as the Bug Report screenshot upload
 
 function fieldValue(key: string, config: ConfigEntry[] | null, edits: Record<string, string>): string {
@@ -118,6 +120,9 @@ export default function SettingsPage() {
   const [heroUploaded, setHeroUploaded] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const heroInputRef = useRef<HTMLInputElement>(null);
+  const homeInputRef = useRef<HTMLInputElement>(null);
+  const [homeBusy, setHomeBusy] = useState(false);
+  const [homeMessage, setHomeMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   const { data: config, loading, error: loadError } = useAsync(
     () => api.volunteer.listConfig(idToken as string),
@@ -134,6 +139,7 @@ export default function SettingsPage() {
     ...MEAL_PRICING_FIELDS.map((f) => f.key),
     "enabled_modules",
     "hero_image_url",
+    "home_image_url",
   ]);
   const advancedConfig = (config ?? []).filter((c) => !handledKeys.has(c.key));
 
@@ -148,6 +154,36 @@ export default function SettingsPage() {
       setModulesError(err instanceof ApiClientError ? err.message : "Could not change that module.");
     } finally {
       setSavingModules(false);
+    }
+  }
+
+  async function handleHomePicture(file: File | null) {
+    setHomeMessage(null);
+    if (file) {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+        setHomeMessage({ kind: "error", text: "Please choose a JPEG, PNG or WebP picture." });
+        return;
+      }
+      if (file.size > MAX_HOME_PICTURE_BYTES) {
+        setHomeMessage({ kind: "error", text: "That picture is very large. Please choose one under 25 MB." });
+        return;
+      }
+    }
+    setHomeBusy(true);
+    try {
+      if (file) {
+        const small = await resizeForUpload(file);
+        await api.volunteer.uploadHomeImage(idToken as string, small.base64, small.mimeType);
+      } else {
+        await api.volunteer.uploadHomeImage(idToken as string, "", "");
+      }
+      refreshFestival();
+      setHomeMessage({ kind: "ok", text: file ? "Picture uploaded. It shows on the Home page within a few minutes." : "Picture removed." });
+    } catch (err) {
+      setHomeMessage({ kind: "error", text: err instanceof ApiClientError || err instanceof Error ? err.message : "Could not upload this picture." });
+    } finally {
+      setHomeBusy(false);
+      if (homeInputRef.current) homeInputRef.current.value = "";
     }
   }
 
@@ -310,6 +346,49 @@ export default function SettingsPage() {
                 {heroError && <p className="text-xs text-red-600">{heroError}</p>}
                 {heroUploaded && <p className="text-xs text-green-700">Uploaded.</p>}
               </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="text-sm font-semibold tracking-wide uppercase text-muted">Home Page Picture</h2>
+            <p className="text-xs text-muted">
+              A full-width picture under the festival name on the Home page, such as a calendar of events or a poster.
+              Residents can tap it to see it bigger.
+            </p>
+            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+              {festival?.home_image_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={festival.home_image_url} alt="Current home page picture" className="w-full max-h-48 rounded-lg border border-border object-contain bg-background" />
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={homeBusy}
+                  onClick={() => homeInputRef.current?.click()}
+                  className="rounded-lg bg-maroon px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                >
+                  {homeBusy ? "Uploading…" : festival?.home_image_url ? "Choose a different picture" : "Choose a picture from this device"}
+                </button>
+                {festival?.home_image_url && !homeBusy && (
+                  <button
+                    type="button"
+                    onClick={() => void handleHomePicture(null)}
+                    className="rounded-lg border border-border px-3 py-2 text-xs font-semibold"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              <input
+                ref={homeInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => void handleHomePicture(e.target.files?.[0] ?? null)}
+              />
+              {homeMessage && (
+                <p className={`text-xs ${homeMessage.kind === "ok" ? "text-green-700" : "text-red-600"}`}>{homeMessage.text}</p>
+              )}
             </div>
           </div>
 
