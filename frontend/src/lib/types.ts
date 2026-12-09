@@ -40,6 +40,8 @@ export type FestivalInfo = {
   modules: EnabledModules;
   tagline: string;
   hero_image_url: string;
+  /** A full-width picture on the Home page (a calendar, a poster). Blank means none. */
+  home_image_url?: string;
   meal_pricing_mode: string;
   meal_adult_price: string;
   meal_child_price: string;

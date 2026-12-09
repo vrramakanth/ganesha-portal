@@ -255,3 +255,47 @@ test("the hero image upload still gets its usual 1000-pixel address", () => {
   w.ctx.Utilities = { ...w.ctx.Utilities, base64Decode: () => [1], newBlob: () => ({}) };
   assert.equal(w.ctx.uploadDriveImage("Branding", "AA", "image/png", "hero"), "https://drive.google.com/thumbnail?id=H1&sz=w1000");
 });
+
+// ---------- the home page picture ----------
+function driveWorld() {
+  const w = world();
+  w.ctx.getOrCreateFolder = () => ({ createFile: () => ({ getId: () => "HOME1", setSharing: () => {} }) });
+  w.ctx.DriveApp = { getRootFolder: () => ({}), Access: { ANYONE_WITH_LINK: 1 }, Permission: { VIEW: 1 } };
+  w.ctx.Utilities = { ...w.ctx.Utilities, base64Decode: () => [1], newBlob: () => ({}) };
+  return w;
+}
+const festivalInfo = (w) => w.measure({ action: "festival.get" }, { warm: false }).reply.data;
+
+test("the home page picture is part of the public festival info, blank until set", () => {
+  const w = world();
+  const info = festivalInfo(w);
+  assert.equal(info.home_image_url, "");
+});
+
+test("uploading a home page picture stores it in Drive and in the settings", () => {
+  const w = driveWorld();
+  const done = w.measure({ action: "volunteer.branding.uploadHomeImage", idToken: "t", image: "AAAA", mimeType: "image/jpeg" });
+  assert.ok(done.reply.ok, done.reply.error);
+  assert.equal(done.reply.data.homeImageUrl, "https://drive.google.com/thumbnail?id=HOME1&sz=w1400");
+  assert.equal(festivalInfo(w).home_image_url, "https://drive.google.com/thumbnail?id=HOME1&sz=w1400");
+});
+
+test("a picture can be typed into the settings by hand, and sending none clears it", () => {
+  const w = driveWorld();
+  w.ctx.setConfig("home_image_url", "/images/christmas-calendar-2026.jpg");
+  w.resetExecution();
+  assert.equal(festivalInfo(w).home_image_url, "/images/christmas-calendar-2026.jpg");
+  const cleared = w.measure({ action: "volunteer.branding.uploadHomeImage", idToken: "t", image: "" });
+  assert.ok(cleared.reply.ok, cleared.reply.error);
+  assert.equal(festivalInfo(w).home_image_url, "");
+});
+
+test("home page picture: only images, only organisers with Operations, nothing huge", () => {
+  const w = driveWorld();
+  const up = (extra) => w.measure({ action: "volunteer.branding.uploadHomeImage", idToken: "t", image: "AAAA", mimeType: "image/png", ...extra });
+  assert.match(up({ mimeType: "text/html" }).reply.error, /JPEG, PNG or WebP/);
+  assert.match(up({ image: "A".repeat(6 * 1024 * 1024) }).reply.error, /too large/);
+  w.ctx.verifyVolunteerToken = () => ({ email: "f@example.com", name: "F", isSuperAdmin: false, permissions: ["Events"] });
+  assert.match(up({}).reply.error, /Operations/);
+  assert.equal(w.ctx.read("ROUTES")["volunteer.branding.uploadHomeImage"].auth, true);
+});
