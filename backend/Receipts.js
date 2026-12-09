@@ -20,14 +20,14 @@ function getOrCreateFolder(parent, name) {
  *  into an `<img src>`. Shared by `uploadHeroImage` (Config.js) and the
  *  Guests module (Guests.js), the only two places that render an
  *  uploaded image inline rather than link to it. */
-function uploadDriveImage(folderName, image, mimeType, blobName) {
+function uploadDriveImage(folderName, image, mimeType, blobName, width) {
   const root = getOrCreateFolder(DriveApp.getRootFolder(), getFestivalName());
   const folder = getOrCreateFolder(root, folderName);
   const bytes = Utilities.base64Decode(image);
   const blob = Utilities.newBlob(bytes, mimeType || "image/jpeg", blobName || "image");
   const file = folder.createFile(blob);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  return `https://drive.google.com/thumbnail?id=${file.getId()}&sz=w1000`;
+  return `https://drive.google.com/thumbnail?id=${file.getId()}&sz=w${width || 1000}`;
 }
 
 function generateReceipt(transaction) {

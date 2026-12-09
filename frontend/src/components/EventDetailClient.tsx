@@ -5,7 +5,7 @@ import MagicMomentsButton from "@/components/MagicMomentsButton";
 import { splitMagicMoments } from "@/lib/magicMoments";
 import KidsStallForm from "@/components/KidsStallForm";
 import { eventBanner, feedbackChips } from "@/lib/eventBanner";
-import { eventCardTheme } from "@/lib/eventTheme";
+import { eventCardTheme, eventPicture } from "@/lib/eventTheme";
 import { HUB_URL } from "@/lib/hub";
 import { isUnlisted } from "@/lib/events";
 import FlatOptIn from "@/components/FlatOptIn";
@@ -268,7 +268,7 @@ export default function EventDetailClient({ eventId }: { eventId: string }) {
   const look = eventCardTheme(event);
   // The organiser's own picture for this event (the same one used on its link
   // card). Events that only get a picture from the older name-based look don't show it.
-  const picture = /^(\/[A-Za-z0-9_\-./]+|https:\/\/\S+)$/.test((event.look_image ?? "").trim()) ? (event.look_image ?? "").trim() : null;
+  const picture = eventPicture(event);
 
   function updatePerformance(key: string, patch: Partial<Performance>) {
     setPerformances((prev) => prev.map((p) => (p.key === key ? { ...p, ...patch } : p)));

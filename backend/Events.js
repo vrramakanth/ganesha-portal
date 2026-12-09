@@ -65,6 +65,27 @@ function invalidateEventsCache() {
  *  backend's own use (who created the event; the prefix for dinner tokens): the
  *  website never shows them, and the first is a personal email address. Inside
  *  the backend, getEvent and the rest still see the whole row. */
+/** A picture an organiser picks from their own device for an event (the share
+ *  card and the top of the event page). The website fits and compresses it
+ *  first, so what arrives is a small JPEG; this keeps it in Drive, set so
+ *  anyone with the link can view it, and hands back an address that serves the
+ *  picture itself, which goes into the event's Share picture field. Only
+ *  pictures are accepted, and only up to 4 MB. */
+const EVENT_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_EVENT_IMAGE_BASE64_LENGTH = 4 * 1024 * 1024 * 1.4; // about 4 MB of picture
+
+function uploadEventImage(volunteer, image, mimeType) {
+  requirePermission(volunteer, "Events");
+  if (!image || typeof image !== "string") throw new ApiError("Choose a picture to upload", 400);
+  if (EVENT_IMAGE_TYPES.indexOf(String(mimeType)) === -1) {
+    throw new ApiError("The picture must be a JPEG, PNG or WebP file", 400);
+  }
+  if (image.length > MAX_EVENT_IMAGE_BASE64_LENGTH) throw new ApiError("That picture is too large. Please use one under 4 MB", 400);
+  const url = uploadDriveImage("Event Pictures", image, mimeType, `event-picture-${Date.now()}`, 1200);
+  logAudit(volunteer.email, "Uploaded an event picture", "Event", "", "", url);
+  return { url };
+}
+
 const NON_PUBLIC_EVENT_COLUMNS = ["contact_volunteer", "token_code"];
 
 function listEvents() {

@@ -18,6 +18,14 @@ export type EventLook = {
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const DEFAULT_ACCENT = "#ffd23f";
 
+/** The event's own picture address, if it has one and it is a safe address (a
+ *  path on this site, or an https link). Set by choosing a picture in the event
+ *  form, or pasting an address. It does not depend on the event's colours. */
+export function eventPicture(event: { look_image?: string }): string | null {
+  const image = (event.look_image ?? "").trim();
+  return /^(\/[A-Za-z0-9_\-./]+|https:\/\/\S+)$/.test(image) ? image : null;
+}
+
 export function eventCardTheme(event: EventLook): EventCardTheme | null {
   const primary = (event.look_primary ?? "").trim();
   if (HEX.test(primary)) {
