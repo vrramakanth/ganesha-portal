@@ -621,6 +621,9 @@ export const api = {
     listModules: (idToken: string) => apiGet<EnabledModules>("volunteer.modules.list", { idToken }),
     updateModules: (idToken: string, updates: Partial<EnabledModules>) =>
       apiPost<EnabledModules>("volunteer.modules.update", { idToken, updates }),
+    /** A picture for an event, already fitted to the share card by the browser. */
+    uploadEventImage: (idToken: string, image: string, mimeType: string) =>
+      apiPost<{ url: string }>("volunteer.events.uploadImage", { idToken, image, mimeType }, { timeoutMs: 60_000 }),
     uploadHeroImage: (idToken: string, image: string, mimeType: string) =>
       apiPost<{ heroImageUrl: string }>("volunteer.branding.uploadHeroImage", { idToken, image, mimeType }),
     runBackup: (idToken: string) =>

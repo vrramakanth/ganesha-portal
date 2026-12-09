@@ -1,5 +1,6 @@
 "use client";
 
+import EventPictureField from "@/components/EventPictureField";
 import { imageLoads, NOT_A_PICTURE_MESSAGE } from "@/lib/imageCheck";
 import { isUnlisted } from "@/lib/events";
 import { useState } from "react";
@@ -380,16 +381,7 @@ function EventForm({
               <option value="pumpkin">Pumpkins</option>
             </select>
           </div>
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-muted uppercase tracking-wide">Share picture (optional)</label>
-            <input
-              name="lookImage"
-              defaultValue={event?.look_image}
-              placeholder="/images/my-poster.jpg or https://…  (1200×630 works best)"
-              className="w-full rounded-lg border border-border px-3 py-2.5 text-sm"
-            />
-            <p className="text-xs text-muted">A ready-made picture shown on the WhatsApp link card instead of the colour card.</p>
-          </div>
+          <EventPictureField initial={event?.look_image} />
           <div className="space-y-2">
             <p className="text-[11px] font-semibold text-muted uppercase tracking-wide">Banner at the top of the page</p>
             <input

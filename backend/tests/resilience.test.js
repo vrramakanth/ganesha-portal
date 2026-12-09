@@ -219,3 +219,39 @@ test("the public events list leaves out organiser emails and token codes, but th
   assert.equal(w.ctx.getEvent("EVT-1").token_code, "DIN-CODE");
   assert.equal(w.ctx.getEvent("EVT-1").contact_volunteer, "organiser@example.com");
 });
+
+// ---------- a picture picked from the organiser's own device ----------
+test("an event picture is stored in Drive and an address that serves it is returned", () => {
+  const w = world();
+  const made = [];
+  w.ctx.getOrCreateFolder = (_parent, name) => ({ name, createFile: (blob) => { made.push({ folder: name, blob }); return { getId: () => "FILE123", setSharing: () => {} }; } });
+  w.ctx.DriveApp = { getRootFolder: () => ({}), Access: { ANYONE_WITH_LINK: 1 }, Permission: { VIEW: 1 } };
+  w.ctx.Utilities = { ...w.ctx.Utilities, base64Decode: (s) => Array.from(Buffer.from(s, "base64")), newBlob: (bytes, type, name) => ({ bytes, type, name }) };
+  const ok = w.measure({ action: "volunteer.events.uploadImage", idToken: "t", image: Buffer.from("fake picture").toString("base64"), mimeType: "image/jpeg" });
+  assert.ok(ok.reply.ok, ok.reply.error);
+  assert.equal(ok.reply.data.url, "https://drive.google.com/thumbnail?id=FILE123&sz=w1200");
+  assert.equal(made[0].folder, "Event Pictures");
+  assert.equal(made[0].blob.type, "image/jpeg");
+});
+
+test("event pictures: only images, only organisers, nothing huge or empty", () => {
+  const w = world();
+  const up = (extra) => w.measure({ action: "volunteer.events.uploadImage", idToken: "t", image: "AAAA", mimeType: "image/png", ...extra });
+  assert.match(up({ mimeType: "text/html" }).reply.error, /JPEG, PNG or WebP/);
+  assert.match(up({ mimeType: "application/pdf" }).reply.error, /JPEG, PNG or WebP/);
+  assert.match(up({ image: "" }).reply.error, /Choose a picture/);
+  assert.match(up({ image: "A".repeat(6 * 1024 * 1024) }).reply.error, /too large/);
+  // someone without the Events permission is turned away
+  w.ctx.verifyVolunteerToken = () => ({ email: "f@example.com", name: "F", isSuperAdmin: false, permissions: ["Finance"] });
+  assert.match(up({}).reply.error, /Events/);
+  // and it needs a sign-in at all
+  assert.equal(w.ctx.read("ROUTES")["volunteer.events.uploadImage"].auth, true);
+});
+
+test("the hero image upload still gets its usual 1000-pixel address", () => {
+  const w = world();
+  w.ctx.getOrCreateFolder = () => ({ createFile: () => ({ getId: () => "H1", setSharing: () => {} }) });
+  w.ctx.DriveApp = { getRootFolder: () => ({}), Access: { ANYONE_WITH_LINK: 1 }, Permission: { VIEW: 1 } };
+  w.ctx.Utilities = { ...w.ctx.Utilities, base64Decode: () => [1], newBlob: () => ({}) };
+  assert.equal(w.ctx.uploadDriveImage("Branding", "AA", "image/png", "hero"), "https://drive.google.com/thumbnail?id=H1&sz=w1000");
+});
