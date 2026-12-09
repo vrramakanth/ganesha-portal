@@ -87,6 +87,7 @@
   "volunteer.events.registrations.stall",
   "volunteer.events.update",
   "volunteer.events.updateStatus",
+  "volunteer.events.uploadImage",
   "volunteer.expenses.approve",
   "volunteer.expenses.attachReceipt",
   "volunteer.expenses.delete",
