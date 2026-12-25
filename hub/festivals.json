@@ -7,37 +7,91 @@
       "name": "Ganesha Chathurthi 2026",
       "status": "past",
       "blurb": "Wrapped up. See the final Statement of Accounts and highlights.",
-      "url": "https://ganesha.nammahabba.in"
+      "url": "https://ganesha.nammahabba.in",
+      "facts": [
+        "15 events",
+        "₹2.7 lakh raised",
+        "496 at the dinner"
+      ]
     },
     {
       "name": "Navratri 2026",
       "status": "past",
       "blurb": "Wrapped up. Nine nights of celebrations, Gollu and a Garbha Night. Thank you for joining!",
-      "url": "https://navratri.nammahabba.in"
-    },
-    {
-      "name": "Karnataka Rajyotsava 2026",
-      "status": "past",
-      "blurb": "1 Nov 2026 · Wrapped up. Thank you for celebrating Kannada Rajyotsava with us!",
-      "url": "https://rajyotsava.nammahabba.in"
+      "url": "https://navratri.nammahabba.in",
+      "facts": [
+        "3 events"
+      ]
     },
     {
       "name": "Halloween Night 2026 🎃",
       "status": "past",
       "blurb": "31 Oct 2026 · Wrapped up. Thank you for the fun! Add your photos and feedback on the page.",
-      "url": "https://rajyotsava.nammahabba.in/events/EVT-edfaea92"
+      "url": "https://rajyotsava.nammahabba.in/events/EVT-edfaea92",
+      "facts": [
+        "1 event"
+      ]
+    },
+    {
+      "name": "Karnataka Rajyotsava 2026",
+      "status": "past",
+      "blurb": "1 Nov 2026 · Wrapped up. Thank you for celebrating Kannada Rajyotsava with us!",
+      "url": "https://rajyotsava.nammahabba.in",
+      "facts": [
+        "2 events",
+        "313 at the breakfast"
+      ]
     },
     {
       "name": "Children's Day 2026 🎈",
       "status": "past",
       "blurb": "14 Nov 2026 · Wrapped up. Thank you to our young entrepreneurs! Share your feedback on the page.",
-      "url": "https://rajyotsava.nammahabba.in/events/EVT-a391d7cd?v=2"
+      "url": "https://rajyotsava.nammahabba.in/events/EVT-a391d7cd?v=2",
+      "facts": [
+        "1 event",
+        "30 kids' stalls"
+      ]
     },
     {
       "name": "Christmas 2026",
       "status": "past",
       "blurb": "Dec 2026 · Wrapped up. Thank you for a wonderful Christmas season!",
-      "url": "https://christmas.nammahabba.in"
+      "url": "https://christmas.nammahabba.in",
+      "facts": [
+        "4 events",
+        "37 families in Secret Santa"
+      ]
     }
-  ]
+  ],
+  "thanks": "Thank you, Brigade Woods, for backing the Namma Habba pilot. Every celebration now has one common home.",
+  "stats": {
+    "heading": "2026 in numbers",
+    "items": [
+      {
+        "value": "6",
+        "label": "celebrations"
+      },
+      {
+        "value": "26",
+        "label": "events"
+      },
+      {
+        "value": "236+",
+        "label": "of 333 flats took part"
+      },
+      {
+        "value": "400+",
+        "label": "resident sign-ups"
+      },
+      {
+        "value": "₹6.2 lakh+",
+        "label": "collected and spent"
+      },
+      {
+        "value": "809",
+        "label": "dinner and breakfast registrations"
+      }
+    ],
+    "note": "From the festival portals and organisers' records. A \"+\" means at least."
+  }
 }
