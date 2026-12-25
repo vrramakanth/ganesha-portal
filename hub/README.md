@@ -13,3 +13,6 @@ Static landing page listing every festival deployment. Edit `festivals.json`; no
 6. Each festival gets its own subdomain, e.g. `ganesha.nammahabba.in` (CNAME -> `cname.vercel-dns.com`, added under that festival's Vercel project). Add each one to the Google OAuth client's Authorized JavaScript origins.
 
 When a new festival launches, flip its `status` to `live` and fill in `url`; when it ends, set `past`.
+
+## Numbers and facts
+`festivals.json` also holds `thanks` (the note at the top), `stats` (the "in numbers" panel: `heading`, `items` of `value` and `label`, `note`) and, per festival, `facts` (short chips such as "15 events"). All optional; the page leaves out what is missing. Update them when the figures change.
