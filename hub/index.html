@@ -42,6 +42,11 @@
   .stat b { display:block; font-size:1.6rem; line-height:1.1; color:var(--maroon); }
   .stat span { font-size:.9rem; color:var(--muted); }
   .note { margin:8px 0 0; font-size:.8rem; color:var(--muted); }
+  .feedback { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--maroon); color:#fff; border-radius:14px; padding:16px; margin:16px 0 0; }
+  .feedback h3 { margin:0 0 2px; font-size:1.05rem; }
+  .feedback p { margin:0; opacity:.9; font-size:.9rem; }
+  .feedback a { background:var(--saffron); color:#fff; text-decoration:none; font-weight:700; padding:10px 18px; border-radius:999px; white-space:nowrap; }
+  .feedback a:hover { filter:brightness(1.08); }
   .facts { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
   .fact { font-size:.8rem; padding:2px 10px; border-radius:999px; background:#fdeedd; color:var(--maroon); }
   @media (min-width:480px) { .stats { grid-template-columns:repeat(3,minmax(0,1fr)); } }
@@ -91,6 +96,21 @@ fetch("festivals.json").then(r => r.json()).then(data => {
       n.textContent = data.stats.note;
       list.appendChild(n);
     }
+  }
+  if (data.feedback && data.feedback.url) {
+    const box = document.createElement("div");
+    box.className = "feedback";
+    const text = document.createElement("div");
+    const ft = document.createElement("h3");
+    ft.textContent = data.feedback.title;
+    const fb = document.createElement("p");
+    fb.textContent = data.feedback.blurb;
+    text.append(ft, fb);
+    const go = document.createElement("a");
+    go.href = data.feedback.url;
+    go.textContent = data.feedback.label || "Give feedback";
+    box.append(text, go);
+    list.appendChild(box);
   }
   SECTIONS.forEach(([status, heading]) => {
     const items = data.festivals.filter(f => f.status === status);
