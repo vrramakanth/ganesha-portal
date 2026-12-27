@@ -16,3 +16,5 @@ When a new festival launches, flip its `status` to `live` and fill in `url`; whe
 
 ## Numbers and facts
 `festivals.json` also holds `thanks` (the note at the top), `stats` (the "in numbers" panel: `heading`, `items` of `value` and `label`, `note`) and, per festival, `facts` (short chips such as "15 events"). All optional; the page leaves out what is missing. Update them when the figures change.
+
+The optional `feedback` block (`title`, `blurb`, `label`, `url`) adds a feedback card under the numbers. `url` is the standard feedback page of a festival portal (`/feedback`); feedback lands in that festival's sheet, so point it at the most recent festival.

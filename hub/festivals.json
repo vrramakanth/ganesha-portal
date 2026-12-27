@@ -93,5 +93,11 @@
       }
     ],
     "note": "From the festival portals and organisers' records. A \"+\" means at least."
+  },
+  "feedback": {
+    "title": "Share your inputs and feedback",
+    "blurb": "Tell us what worked and what we should build next.",
+    "label": "Give feedback",
+    "url": "https://christmas.nammahabba.in/feedback"
   }
 }
