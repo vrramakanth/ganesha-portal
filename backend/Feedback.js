@@ -73,10 +73,20 @@ function updateFeedbackStatus(volunteer, feedbackId, status) {
 }
 
 /** Public — only what an admin has explicitly published, newest first.
+ *  Only the fields the public screens show leave here: the message, the name
+ *  the resident chose to give, and the dates. The mobile number, the page
+ *  address and who reviewed it stay in the sheet and the volunteer list.
  *  No caching: publishing is a deliberate, infrequent admin action, not
  *  a hot path that needs the CacheService treatment stats.public gets. */
 function listPublishedFeedback() {
   return rowsToObjects(getFeedbackSheet())
     .filter((f) => f.status === "PUBLISHED")
-    .sort((a, b) => new Date(b.reviewed_at) - new Date(a.reviewed_at));
+    .sort((a, b) => new Date(b.reviewed_at) - new Date(a.reviewed_at))
+    .map((f) => ({
+      feedback_id: f.feedback_id,
+      message: f.message,
+      reporter_name: f.reporter_name,
+      created_at: f.created_at,
+      reviewed_at: f.reviewed_at,
+    }));
 }
