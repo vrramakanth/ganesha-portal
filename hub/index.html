@@ -47,6 +47,11 @@
   .feedback p { margin:0; opacity:.9; font-size:.9rem; }
   .feedback a { background:var(--saffron); color:#fff; text-decoration:none; font-weight:700; padding:10px 18px; border-radius:999px; white-space:nowrap; }
   .feedback a:hover { filter:brightness(1.08); }
+  .voice { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
+  .voice q { display:block; quotes:none; font-size:.95rem; }
+  .voice q.clamp { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .voice small { display:block; margin-top:6px; color:var(--muted); font-size:.8rem; }
+  .voice button { background:none; border:0; padding:0; margin-top:4px; color:var(--maroon); font-weight:600; font-size:.8rem; cursor:pointer; }
   .facts { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
   .fact { font-size:.8rem; padding:2px 10px; border-radius:999px; background:#fdeedd; color:var(--maroon); }
   @media (min-width:480px) { .stats { grid-template-columns:repeat(3,minmax(0,1fr)); } }
@@ -112,6 +117,39 @@ fetch("festivals.json").then(r => r.json()).then(data => {
     box.append(text, go);
     list.appendChild(box);
   }
+  const voicesSlot = document.createElement("div");
+  voicesSlot.id = "voices";
+  list.appendChild(voicesSlot);
+  fetch("/api/voices").then(r => r.ok ? r.json() : null).then(v => {
+    if (!v || !v.voices || !v.voices.length) return;
+    const wrap = document.createElement("div");
+    const vh = document.createElement("h2");
+    vh.textContent = (data.voices && data.voices.heading) || "Community voices";
+    wrap.appendChild(vh);
+    v.voices.forEach(item => {
+      const card = document.createElement("div");
+      card.className = "voice";
+      const quote = document.createElement("q");
+      quote.className = "clamp";
+      quote.textContent = "\u201C" + item.message + "\u201D";
+      const who = document.createElement("small");
+      who.textContent = "\u2014 " + (item.name || "A Brigade Woods resident") + " \u00B7 " + item.festival;
+      card.append(quote, who);
+      if (item.message.length > 120) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.textContent = "Read more";
+        more.addEventListener("click", () => {
+          const open = quote.classList.toggle("clamp");
+          more.textContent = open ? "Read more" : "Show less";
+        });
+        card.appendChild(more);
+      }
+      wrap.appendChild(card);
+    });
+    const anchor = document.getElementById("voices");
+    anchor.appendChild(wrap);
+  }).catch(() => {});
   SECTIONS.forEach(([status, heading]) => {
     const items = data.festivals.filter(f => f.status === status);
     if (!items.length) return;

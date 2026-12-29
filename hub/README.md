@@ -18,3 +18,8 @@ When a new festival launches, flip its `status` to `live` and fill in `url`; whe
 `festivals.json` also holds `thanks` (the note at the top), `stats` (the "in numbers" panel: `heading`, `items` of `value` and `label`, `note`) and, per festival, `facts` (short chips such as "15 events"). All optional; the page leaves out what is missing. Update them when the figures change.
 
 The optional `feedback` block (`title`, `blurb`, `label`, `url`) adds a feedback card under the numbers. `url` is the standard feedback page of a festival portal (`/feedback`); feedback lands in that festival's sheet, so point it at the most recent festival.
+
+## Community voices
+The home page shows the feedback that volunteers have marked **Published** on any festival portal. `api/voices.js` (a small Vercel function) reads each portal's published feedback on the server, because the portals' public API cannot be read from another site's browser, and returns only the message, the name the resident gave (or none), the festival and the date. Mobile numbers are never passed on. The list of portals and how many comments to show are in `festivals.json` under `voices` (`sources`, `limit`). The section stays hidden if nothing is published or a portal is down. Results are cached for five minutes.
+
+Publish or decline feedback in each portal's volunteer console, under Resident Feedback.
