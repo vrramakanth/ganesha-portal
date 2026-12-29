@@ -99,5 +99,27 @@
     "blurb": "Tell us what worked and what we should build next.",
     "label": "Give feedback",
     "url": "https://christmas.nammahabba.in/feedback"
+  },
+  "voices": {
+    "heading": "Community voices",
+    "limit": 6,
+    "sources": [
+      {
+        "label": "Ganesha Chathurthi",
+        "url": "https://ganesha.nammahabba.in"
+      },
+      {
+        "label": "Navratri",
+        "url": "https://navratri.nammahabba.in"
+      },
+      {
+        "label": "Karnataka Rajyotsava",
+        "url": "https://rajyotsava.nammahabba.in"
+      },
+      {
+        "label": "Christmas",
+        "url": "https://christmas.nammahabba.in"
+      }
+    ]
   }
 }
